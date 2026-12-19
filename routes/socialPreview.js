@@ -67,6 +67,14 @@ router.get('/blog/:slug', async (req, res, next) => {
   <title>${escapeHtml(pageTitle)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
   <link rel="canonical" href="${escapeHtml(url)}" />
+  ${req.query.pass ? '<meta name="robots" content="noindex" />' : ''}
+  ${article.access === 'members' ? `<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: article.title,
+    isAccessibleForFree: false,
+    hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.paywalled' },
+  }).replace(/</g, '\\u003c')}</script>` : ''}
 
   <meta property="og:type" content="article" />
   <meta property="og:title" content="${escapeHtml(article.title)}" />

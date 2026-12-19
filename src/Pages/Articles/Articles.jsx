@@ -533,6 +533,22 @@ const FeaturedImage = styled.div`
   }
 `;
 
+// Small "Members" pill on cards for members-only articles.
+const MembersPill = styled.span`
+  display: inline-flex;
+  align-items: center;
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(91, 179, 158, 0.14);
+  color: #5bb39e;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: middle;
+`;
+
 const CardCategory = styled.span`
   font-size: 11px;
   font-weight: 600;
@@ -1397,6 +1413,7 @@ function EnterpriseTechGuide() {
       subCategory: dbCategory,
       image: article.images?.url || FALLBACK_IMG,
       readTime: article.readTime || "5 min read",
+      members: article.access === "members",
       createdAt: article.createdAt,
       publishDate: article.createdAt
         ? new Date(article.createdAt).toLocaleDateString("en-US", {
@@ -1638,6 +1655,7 @@ function EnterpriseTechGuide() {
             </FeaturedImage>
             <CardCategory>
               {hbrArticles.main?.categories?.[0] || "Distributed Systems"}
+              {hbrArticles.main?.access === "members" && <MembersPill>Members</MembersPill>}
             </CardCategory>
             <CardTitle size="28px">
               {hbrArticles.main?.title ||
@@ -1678,6 +1696,7 @@ function EnterpriseTechGuide() {
                   </FeaturedImage>
                   <CardCategory>
                     {article.categories?.[0] || "Engineering"}
+                    {article.access === "members" && <MembersPill>Members</MembersPill>}
                   </CardCategory>
                   <CardTitle size="18px">
                     {article.title || "Article"}
@@ -1829,6 +1848,7 @@ function EnterpriseTechGuide() {
                           <Icon size={12} />
                           {ENTERPRISE_CATEGORIES[article.category]?.label ||
                             "Engineering"}
+                          {article.members && <MembersPill>Members</MembersPill>}
                         </ArticleCategoryRow>
                         <ArticleTitle>{article.title}</ArticleTitle>
                         <ArticleExcerpt>

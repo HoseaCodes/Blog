@@ -55,8 +55,18 @@ async function send({ to, subject, html, text }) {
   }
 }
 
-export async function sendVerifyEmail(email, verifyToken) {
-  const verifyUrl = `${SITE_URL}/newsletter/verify/${verifyToken}`;
+// Only same-site article paths are allowed as a post-confirm destination, so
+// the link can't be turned into an open redirect.
+export function safeNextPath(next) {
+  const n = String(next || "");
+  return /^\/blog\/[A-Za-z0-9._~-]+$/.test(n) ? n : "";
+}
+
+export async function sendVerifyEmail(email, verifyToken, next = "") {
+  const nextPath = safeNextPath(next);
+  const verifyUrl = `${SITE_URL}/newsletter/verify/${verifyToken}${
+    nextPath ? `?next=${encodeURIComponent(nextPath)}` : ""
+  }`;
   const subject = "Confirm your subscription to Hosea Codes";
   const safeUrl = escapeHtml(verifyUrl);
   const html = `
@@ -122,5 +132,34 @@ export async function sendBroadcastEmail(email, article, unsubscribeToken) {
     </div>
   `;
   const text = `${article.title}\n\n${article.subtitle || article.description || ""}\n\nRead: ${articleUrl}\n\n---\nUnsubscribe: ${unsubUrl}`;
+  return send({ to: email, subject, html, text });
+}
+
+// Sign-in link for an existing subscriber who wants to unlock a members
+// article on a new device. Opening it sets the reader cookie.
+export async function sendReaderSignInEmail(email, loginToken, next = "") {
+  const nextPath = safeNextPath(next) || "/blog";
+  const url = `${SITE_URL}${nextPath}?reader=${encodeURIComponent(loginToken)}`;
+  const safeUrl = escapeHtml(url);
+  const subject = "Your Hosea Codes sign-in link";
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1a1a1a; line-height: 1.6;">
+      <h2 style="margin: 0 0 16px; font-size: 24px;">Keep reading.</h2>
+      <p>You're a subscriber, so members articles are free for you. Tap below to unlock them on this device.</p>
+      <p style="margin: 32px 0;">
+        <a href="${safeUrl}" style="background: #206a5d; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600;">Unlock and keep reading</a>
+      </p>
+      <p style="color: #6b7479; font-size: 14px;">Or paste this link into your browser:<br><a href="${safeUrl}">${safeUrl}</a></p>
+      <p style="color: #6b7479; font-size: 12px; margin-top: 32px;">This link expires in 1 hour. If you didn't ask for it, ignore this email.</p>
+    </div>
+  `;
+  const text = [
+    "Keep reading.",
+    "",
+    "You're a subscriber, so members articles are free for you. Unlock them on this device:",
+    url,
+    "",
+    "This link expires in 1 hour. If you didn't ask for it, ignore this email.",
+  ].join("\n");
   return send({ to: email, subject, html, text });
 }

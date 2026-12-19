@@ -7,7 +7,7 @@ import {
   FiEdit3, FiEye, FiSave, FiClock, FiSettings, FiUsers, FiTrendingUp,
   FiImage, FiCode, FiBookOpen, FiZap, FiRefreshCw, FiTarget, FiGlobe,
   FiShield, FiBarChart2, FiCpu, FiStar, FiLayout, FiSearch,
-  FiMessageSquare, FiCalendar, FiTag, FiLink, FiShare2, FiUpload, FiExternalLink
+  FiMessageSquare, FiCalendar, FiTag, FiLink, FiShare2, FiUpload, FiExternalLink, FiLock
 } from "react-icons/fi";
 import { v4 as uuidv4 } from "uuid";
 import moment from "moment";
@@ -16,6 +16,7 @@ import { GlobalState, useNotification } from "../../GlobalState";
 import EditorCore from "./EditorCore";
 import AIAssistant from "./AIAssistant";
 import MediaLibrary from "./MediaLibrary";
+import AccessPanel from "./AccessPanel";
 import MetadataPanel from "./MetadataPanel";
 import PublishingWorkflow from "./PublishingWorkflow";
 import SEOAnalyzer from "./SEOAnalyzer";
@@ -282,6 +283,13 @@ const STATUS_FROM_BE = (be) => {
   return "draft";
 };
 
+// Access settings as the API expects them (price in cents).
+const paywallPayload = (article) => ({
+  access: article.paywall?.access === "members" ? "members" : "free",
+  previewPercent: article.paywall?.previewPercent || 30,
+  price: article.paywall?.price || 0,
+});
+
 const beArticleToEditorShape = (be) => {
   const content = be.markdown || "";
   const wordCount = content.split(/\s+/).filter((w) => w.length > 0).length;
@@ -339,6 +347,11 @@ const beArticleToEditorShape = (be) => {
     reviewers: [],
     approvers: [],
     shares: []
+  },
+  paywall: {
+    access: be.access === "members" ? "members" : "free",
+    previewPercent: be.previewPercent || 30,
+    price: be.price || 0
   },
   analytics: {
     views: be.views || 0,
@@ -420,6 +433,11 @@ function EnterpriseCreateArticle() {
       reviewers: [],
       approvers: [],
       shares: []
+    },
+    paywall: {
+      access: "free",
+      previewPercent: 30,
+      price: 0
     },
     analytics: {
       views: 0,
@@ -514,7 +532,8 @@ function EnterpriseCreateArticle() {
         metaTitle: article.publishing?.seo?.metaTitle || '',
         metaDescription: article.publishing?.seo?.metaDescription || '',
         canonicalUrl: article.publishing?.seo?.canonicalUrl || '',
-        draft: true
+        draft: true,
+        ...paywallPayload(article)
       };
 
       console.log('Auto-saving draft:', draftData);
@@ -594,7 +613,8 @@ function EnterpriseCreateArticle() {
         metaTitle: article.publishing?.seo?.metaTitle || '',
         metaDescription: article.publishing?.seo?.metaDescription || '',
         canonicalUrl: article.publishing?.seo?.canonicalUrl || '',
-        draft: true
+        draft: true,
+        ...paywallPayload(article)
       };
 
       const res = mongoId
@@ -679,6 +699,7 @@ function EnterpriseCreateArticle() {
         linkedin: linkedinEnabled,
         linkedinIntro: linkedinEnabled ? linkedinIntroText : null,
         notifySubscribers,
+        ...paywallPayload(article),
       };
 
       const res = mongoId
@@ -939,6 +960,7 @@ function EnterpriseCreateArticle() {
     { id: "media", label: "Media", icon: FiImage },
     { id: "metadata", label: "Metadata", icon: FiTag },
     { id: "seo", label: "SEO", icon: FiTrendingUp },
+    { id: "access", label: "Access", icon: FiLock },
     { id: "collaboration", label: "Collaboration", icon: FiUsers },
     { id: "analytics", label: "Analytics", icon: FiBarChart2 },
     { id: "versions", label: "Versions", icon: FiClock }
@@ -1000,6 +1022,13 @@ function EnterpriseCreateArticle() {
           updateArticle={updateArticle}
           performanceScore={performanceScore}
           seoAPI={seoAPI}
+        />;
+      case "access":
+        return <AccessPanel
+          article={article}
+          updateArticle={updateArticle}
+          mongoId={mongoId}
+          token={token}
         />;
       case "collaboration":
         return <CollaborationPanel

@@ -75,6 +75,7 @@
     "slug": "^5.1.0",
     "slugify": "^1.6.0",
     "source-map-explorer": "^2.5.2",
+    "stripe": "^17.7.0",
     "styled-components": "^5.3.0",
     "swagger-ui-express": "^5.0.1",
     "use-dencrypt-effect": "^1.0.1",

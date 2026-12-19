@@ -7,12 +7,31 @@ import { cache } from "../utils/cache.js";
 import { getValidLinkedInToken, getLocalUserId } from "./linkedin.js";
 import { broadcastArticle } from "./subscriber.js";
 import axios from "axios";
+import { gateForList, gateForReader, resolveAccess, isAdminUser } from "../utils/paywall.js";
 
 const logger = new Logger("articles");
 
 // Public visibility predicate. Mirrors routes/sitemap.js.
 // Authenticated admin endpoints (getAdminArticles*) skip this filter.
 const PUBLIC_FILTER = { draft: { $ne: true }, archived: { $ne: true } };
+
+// Normalise the paywall settings an editor sends. `partial` leaves out keys
+// the request didn't include, so an update never resets them.
+function paywallFields(body = {}, { partial = false } = {}) {
+  const out = {};
+  if (!partial || body.access !== undefined) {
+    out.access = body.access === "members" ? "members" : "free";
+  }
+  if (!partial || body.previewPercent !== undefined) {
+    const p = Math.round(Number(body.previewPercent));
+    out.previewPercent = Number.isFinite(p) ? Math.min(80, Math.max(10, p)) : 30;
+  }
+  if (!partial || body.price !== undefined) {
+    const c = Math.round(Number(body.price));
+    out.price = Number.isFinite(c) && c > 0 ? c : 0;
+  }
+  return out;
+}
 
 const SITE_URL = (process.env.SITE_URL || "https://www.hoseacodes.com").replace(/\/$/, "");
 
@@ -84,7 +103,9 @@ async function postArticleToLinkedIn(article, userId, { force = false } = {}) {
 
 async function getArticle(req, res) {
   try {
-    const articles = await Articles.find(PUBLIC_FILTER).lean();
+    // Members articles carry only their free preview in lists; the article
+    // page asks the detail endpoint, which decides access per reader.
+    const articles = (await Articles.find(PUBLIC_FILTER).lean()).map(gateForList);
 
     // Live comment counts from the Comments collection. The denormalized
     // `article.comments` field is unreliable (nested-array corruption from
@@ -139,6 +160,9 @@ async function getArticleByID(req, res) {
 
     if (!article)
       return res.status(404).send({ msg: "Article does not exist" });
+
+    // Paywall: readers without access get the preview only.
+    article = gateForReader(article, await resolveAccess(article, req));
 
     // See getArticle: the denormalized article.comments array is unreliable,
     // so derive the count fresh from the Comments collection.
@@ -249,6 +273,9 @@ async function createArticle(req, res) {
       linkedinContent,
       linkedinIntro,
       notifySubscribers,
+      access,
+      previewPercent,
+      price,
     } = req.body;
 
     switch (req.body) {
@@ -318,6 +345,7 @@ async function createArticle(req, res) {
       linkedinContent,
       linkedinIntro: linkedinIntro || null,
       notifySubscribers: !!notifySubscribers,
+      ...paywallFields({ access, previewPercent, price }),
     });
 
     if (dev) {
@@ -535,10 +563,10 @@ async function getSavedArticles(req, res) {
       try { return new mongoose.Types.ObjectId(String(id)); } catch { return null; }
     }).filter(Boolean);
 
-    const articles = await Articles.find({
+    const articles = (await Articles.find({
       _id: { $in: ids },
       ...PUBLIC_FILTER,
-    }).lean();
+    }).lean()).map(gateForList);
 
     // Preserve user's save order (newest first) — Mongo $in returns whatever
     // order it likes.
@@ -586,7 +614,15 @@ async function updateArticleComment(req, res) {
 async function updateArticle(req, res) {
   try {
     const originalBody = req.body;
-    const { title, comments, ...rest } = originalBody;
+    const { title, comments, ...rawRest } = originalBody;
+
+    // Readers' comment sidebar PUTs { comments } here; only an admin may
+    // change anything else (text, access, price...).
+    const admin = isAdminUser(req.user);
+    if (!admin && Object.keys(rawRest).length) {
+      return res.status(403).json({ msg: "Admin resources access denied" });
+    }
+    const rest = admin ? { ...rawRest, ...paywallFields(rawRest, { partial: true }) } : {};
 
     logger.info("PUT /api/articles/" + req.params.id + " body tags=" + JSON.stringify(originalBody.tags) + " rest.tags=" + JSON.stringify(rest.tags));
 
@@ -603,7 +639,9 @@ async function updateArticle(req, res) {
       );
     }
 
-    await Articles.findOneAndUpdate({ _id: req.params.id }, rest);
+    if (Object.keys(rest).length) {
+      await Articles.findOneAndUpdate({ _id: req.params.id }, rest, { runValidators: true });
+    }
 
     const afterUpdate = await Articles.findOne({ _id: req.params.id });
     logger.info("After update, tags in DB = " + JSON.stringify(afterUpdate?.tags));

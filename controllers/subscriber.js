@@ -3,6 +3,7 @@ import Subscribers from "../models/subscriber.js";
 import Articles from "../models/article.js";
 import Logger from "../utils/logger.js";
 import { sendVerifyEmail, sendBroadcastEmail } from "../utils/email.js";
+import { setReaderCookie } from "../utils/paywall.js";
 
 const logger = new Logger("subscribers");
 
@@ -75,6 +76,7 @@ export async function verify(req, res) {
       return res.status(404).json({ msg: "Invalid or expired verification link." });
     }
     if (sub.verified) {
+      setReaderCookie(res, sub.email);
       return res.json({ status: "success", msg: "Already confirmed." });
     }
     if (!sub.verifyTokenExpiresAt || sub.verifyTokenExpiresAt < new Date()) {
@@ -88,6 +90,8 @@ export async function verify(req, res) {
     if (!sub.unsubscribeToken) sub.unsubscribeToken = newToken();
     await sub.save();
 
+    // Subscribers read members articles free: confirming signs this browser in.
+    setReaderCookie(res, sub.email);
     return res.json({ status: "success", msg: "Subscription confirmed." });
   } catch (err) {
     logger.error(err);

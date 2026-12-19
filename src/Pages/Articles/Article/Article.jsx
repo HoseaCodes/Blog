@@ -1,5 +1,5 @@
 import React, { useContext, useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useHistory, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import styled from 'styled-components';
 import { GlobalState } from '../../../GlobalState';
@@ -10,6 +10,19 @@ import MainContainer from '../../../Components/Article/MainContainer';
 import RightColumn from '../../../Components/Article/RightColumn';
 
 const SITE_URL = 'https://www.hoseacodes.com';
+
+// Pass links (?pass=...) are remembered per article on this device, so the
+// reader keeps access after the URL is cleaned up or the tab is reopened.
+const passKey = (id) => `hc:pass:${id}`;
+const readPass = (id) => {
+  try { return localStorage.getItem(passKey(id)) || ''; } catch { return ''; }
+};
+const writePass = (id, token) => {
+  try {
+    if (token) localStorage.setItem(passKey(id), token);
+    else localStorage.removeItem(passKey(id));
+  } catch { /* private mode: the pass still works for this page view */ }
+};
 const DEFAULT_OG_IMAGE = 'https://www.hoseacodes.com/logo.png';
 
 const stripMarkdown = (md = '') =>
@@ -61,6 +74,22 @@ const BlogContent = styled.main`
   }
 `;
 
+const Notice = styled.div`
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1000;
+  max-width: calc(100vw - 32px);
+  padding: 14px 20px;
+  border-radius: 12px;
+  background: #5bb39e;
+  color: #0f1216;
+  font-weight: 700;
+  font-size: 15px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+`;
+
 // =============================================
 // MAIN COMPONENT
 // =============================================
@@ -76,6 +105,68 @@ const ArticleItem = () => {
   
   const [detailArticle, setDetailArticle] = useState({});
   const [viewComment, setViewComment] = useState(false);
+  const history = useHistory();
+  const location = useLocation();
+  const [reloadKey, setReloadKey] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [arrivedWithPass] = useState(() => new URLSearchParams(location.search).has('pass'));
+  // In-memory copy too, for browsers where localStorage is blocked.
+  const [sessionPass, setSessionPass] = useState(
+    () => new URLSearchParams(location.search).get('pass') || ''
+  );
+
+  // One-time URL params: a pass link, a subscriber sign-in link, or the
+  // return from Stripe checkout. Handle each, then clean the URL so the
+  // address bar shows the canonical article URL.
+  useEffect(() => {
+    if (!params.id) return;
+    const qs = new URLSearchParams(location.search);
+    const pass = qs.get('pass');
+    const reader = qs.get('reader');
+    const checkout = qs.get('checkout');
+    if (!pass && !reader && !checkout) return;
+
+    if (pass) {
+      writePass(params.id, pass);
+      setSessionPass(pass);
+    }
+    ['pass', 'reader', 'checkout'].forEach((k) => qs.delete(k));
+    const rest = qs.toString();
+    history.replace({ pathname: location.pathname, search: rest ? `?${rest}` : '' });
+
+    const claim = async () => {
+      try {
+        if (reader) {
+          await axios.post('/api/paywall/reader/claim', { token: reader });
+          setNotice("You're signed in as a subscriber. Enjoy the full article.");
+        }
+        if (checkout) {
+          const res = await axios.post('/api/paywall/checkout/claim', { sessionId: checkout });
+          setNotice(
+            res.data?.kind === 'membership'
+              ? "Welcome, member. Every members article is unlocked."
+              : 'Thanks! This article is yours.'
+          );
+        }
+      } catch (err) {
+        setNotice(err.response?.data?.msg || "We couldn't unlock this yet. Refresh in a moment.");
+      }
+      setReloadKey((k) => k + 1);
+    };
+    if (reader || checkout) claim();
+  }, [params.id]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const t = setTimeout(() => setNotice(''), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  // The countdown hit zero: ask the server again. It answers with the
+  // preview and passStatus "expired", so the paywall explains what happened.
+  const handlePassExpired = () => {
+    setReloadKey((k) => k + 1);
+  };
 
   // Article management functions
   const deleteArticle = async (id, public_id) => {
@@ -105,8 +196,10 @@ const ArticleItem = () => {
 
     let cancelled = false;
 
+    // Members articles always come from the detail endpoint: the list only
+    // carries their preview, and access is decided per reader.
     const foundArticle = articles.find(article => article._id === params.id);
-    if (foundArticle) {
+    if (foundArticle && foundArticle.access !== 'members') {
       setDetailArticle(foundArticle);
       return;
     }
@@ -117,8 +210,15 @@ const ArticleItem = () => {
         // `liked` and `saved` flags. Anonymous viewers get the article with
         // both fields defaulting to false.
         const headers = token ? { Authorization: token } : {};
+        const pass = readPass(params.id) || sessionPass;
+        if (pass) headers['X-Article-Pass'] = pass;
         const response = await axios.get(`/api/articles/${params.id}`, { headers });
-        if (!cancelled) setDetailArticle(response.data.article);
+        if (cancelled) return;
+        const a = response.data.article;
+        // A dead pass: forget it on this device for future visits. Keep it
+        // for this page view so the paywall can say the pass ended.
+        if (pass && a?.passStatus) writePass(params.id, '');
+        setDetailArticle(a);
       } catch (err) {
         if (!cancelled) console.error('Error fetching article:', err);
       }
@@ -128,7 +228,7 @@ const ArticleItem = () => {
     return () => {
       cancelled = true;
     };
-  }, [params.id, articles, token]);
+  }, [params.id, articles, token, reloadKey, sessionPass]);
 
   if (!detailArticle._id) return null;
   if (detailArticle.draft || detailArticle.archived) return null;
@@ -136,7 +236,10 @@ const ArticleItem = () => {
   const { createdAt, markdown } = detailArticle;
   const timeFormater = moment.utc(createdAt).format('MMMM Do, YYYY');
   const avgWordsMinRead = 238;
-  const wordCount = (markdown || "").split(/\s+/).filter((w) => w.length > 0).length;
+  // Members previews carry the full article's word count from the server.
+  const wordCount =
+    detailArticle.wordCount ||
+    (markdown || "").split(/\s+/).filter((w) => w.length > 0).length;
   const readTime = Math.max(1, Math.round(wordCount / avgWordsMinRead));
 
   const canonicalSlug = detailArticle.slug || detailArticle._id;
@@ -164,6 +267,18 @@ const ArticleItem = () => {
       logo: { '@type': 'ImageObject', url: DEFAULT_OG_IMAGE },
     },
     keywords: keywords || undefined,
+    // Paywalled content markup, so Google treats the preview + paywall as a
+    // paywall rather than cloaking.
+    ...(detailArticle.access === 'members'
+      ? {
+          isAccessibleForFree: false,
+          hasPart: {
+            '@type': 'WebPageElement',
+            isAccessibleForFree: false,
+            cssSelector: '.paywalled',
+          },
+        }
+      : {}),
   };
 
   return (
@@ -173,6 +288,7 @@ const ArticleItem = () => {
         <meta name="description" content={pageDescription} />
         {keywords && <meta name="keywords" content={keywords} />}
         <link rel="canonical" href={canonicalUrl} />
+        {arrivedWithPass && <meta name="robots" content="noindex" />}
 
         <meta property="og:type" content="article" />
         <meta property="og:title" content={detailArticle.title} />
@@ -217,6 +333,7 @@ const ArticleItem = () => {
           isLoggedIn={isLoggedIn}
           deleteArticle={deleteArticle}
           handleCheck={handleCheck}
+          onPassExpired={handlePassExpired}
         />
 
         {/* Right Sidebar */}
@@ -227,6 +344,7 @@ const ArticleItem = () => {
           setViewComment={setViewComment}
         />
       </BlogContent>
+      {notice && <Notice role="status">{notice}</Notice>}
     </ArticlePageContainer>
   );
 };

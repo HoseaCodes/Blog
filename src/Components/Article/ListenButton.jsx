@@ -131,6 +131,9 @@ const ListenButton = ({ text }) => {
     }
     const u = new SpeechSynthesisUtterance(speech);
     u.rate = 0.95;
+    // Posts are English; without this Safari uses the device default voice,
+    // which can be another language (e.g. Arabic "Majed" on a Mac).
+    u.lang = 'en-US';
     u.onend = () => {
       setPlaying(false);
       setPaused(false);

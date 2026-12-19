@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useLocation } from "react-router-dom";
 import axios from "axios";
 import styled, { keyframes } from "styled-components";
 import { FiCheckCircle, FiAlertCircle } from "react-icons/fi";
@@ -100,6 +100,11 @@ const Spinner = styled.div`
 
 export default function Verify() {
   const { token } = useParams();
+  const location = useLocation();
+  // Set when they subscribed from a members article's paywall: send them
+  // straight back to it, now unlocked. Same-site /blog/ paths only.
+  const nextRaw = new URLSearchParams(location.search).get("next") || "";
+  const next = /^\/blog\/[A-Za-z0-9._~-]+$/.test(nextRaw) ? nextRaw : "";
   const [state, setState] = useState({ status: "loading", message: "" });
 
   useEffect(() => {
@@ -143,8 +148,13 @@ export default function Verify() {
           {isSuccess ? <FiCheckCircle /> : <FiAlertCircle />}
         </IconWrap>
         <Title>{isSuccess ? "You're in." : "Something's off."}</Title>
-        <Message>{state.message}</Message>
-        <PrimaryLink to="/blog">Read the latest</PrimaryLink>
+        <Message>
+          {state.message}
+          {isSuccess && " Members articles are now unlocked on this device."}
+        </Message>
+        <PrimaryLink to={isSuccess && next ? next : "/blog"}>
+          {isSuccess && next ? "Keep reading" : "Read the latest"}
+        </PrimaryLink>
       </Card>
     </Page>
   );

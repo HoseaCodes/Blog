@@ -13,11 +13,16 @@ import {
   getScheduledPosts
 } from '../controllers/blog.js';
 import auth from '../utils/auth.js';
+import authAdmin from '../utils/authAdmin.js';
 
 const router = express.Router();
 
 // Protected routes - require authentication
 router.use(auth);
+// Admin only: these return and change full article text, drafts included.
+// Path-scoped because this router is mounted at /api and its no-path
+// router.use(auth) above also sees requests bound for later routers.
+router.use('/blog', authAdmin);
 
 // Draft management
 router.route('/blog/drafts')

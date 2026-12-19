@@ -33,6 +33,8 @@ import socialPreviewRouter from "./routes/socialPreview.js";
 import linkedinRouter from "./routes/linkedin.js";
 import subscriberRouter from "./routes/subscriber.js";
 import apiDocsRouter from "./routes/apiDocs.js";
+import paywallRouter from "./routes/paywall.js";
+import { stripeWebhook } from "./controllers/paywall.js";
 
 const app = express();
 
@@ -54,6 +56,9 @@ app.use((req, res, next) => {
 });
 
 app.use(logger("dev"));
+// Stripe signs the raw request bytes, so the webhook must read the body
+// before express.json() parses it.
+app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), stripeWebhook);
 app.use(express.json());
 // Default allowlist. asperiagames.com is included so the Asperia Games arcade
 // (a separate origin) can call the shared points API (/api/points/earn). Ports:
@@ -131,6 +136,9 @@ app.use('/api', linkedinRouter);
 // `router.use(auth)` catch-all (store, media, blog, etc.), otherwise those
 // catch-alls 401 first and the request never reaches this router.
 app.use('/api/subscribers', subscriberRouter);
+// Paywall: public reader endpoints, so it also mounts before the auth
+// catch-alls below.
+app.use('/api', paywallRouter);
 // Mount store BEFORE the routers below — they use a no-path
 // `router.use(auth)` catch-all that would otherwise intercept the
 // public /api/store/items handler (used by /shop/redeem).

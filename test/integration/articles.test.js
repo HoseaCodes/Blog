@@ -13,7 +13,7 @@ const slugFor = (title) => title.toLowerCase().replace(/ /g, "-");
 describe("Articles API", () => {
   describe("POST /api/articles", () => {
     test("creates an article, returns it, and persists it to the DB", async () => {
-      mockStormGateMe();
+      mockStormGateMe({ role: 1 });
       const payload = buildArticle();
 
       const res = await api()
@@ -48,7 +48,7 @@ describe("Articles API", () => {
     });
 
     test("rejects a duplicate article_id with 400", async () => {
-      mockStormGateMe();
+      mockStormGateMe({ role: 1 });
       const auth = bearerToken();
       const first = buildArticle();
       const seed = await api()
@@ -69,7 +69,7 @@ describe("Articles API", () => {
     });
 
     test("rejects a payload with no image with 400", async () => {
-      mockStormGateMe();
+      mockStormGateMe({ role: 1 });
       const { images, ...noImage } = buildArticle();
 
       const res = await api()
@@ -80,10 +80,11 @@ describe("Articles API", () => {
       expect(res.status).toBe(400);
     });
 
-    test("still succeeds when the Storm-Gate /me lookup fails (graceful degradation)", async () => {
+    test("fails closed when the Storm-Gate /me lookup fails: no role, no create", async () => {
       // No mockStormGateMe(): the outbound /me call is blocked by nock's
-      // disableNetConnect, `auth` swallows the error, and creation proceeds
-      // because create only needs an authenticated caller, not the profile.
+      // disableNetConnect and `auth` swallows the error, so req.user has no
+      // role. Creating articles is admin-only, so this must be refused
+      // rather than let an unverified caller publish.
       const payload = buildArticle();
 
       const res = await api()
@@ -91,14 +92,27 @@ describe("Articles API", () => {
         .set("Authorization", bearerToken())
         .send(payload);
 
-      expect(res.status).toBe(200);
-      expect(await Articles.findOne({ article_id: payload.article_id })).not.toBeNull();
+      expect(res.status).toBe(403);
+      expect(await Articles.findOne({ article_id: payload.article_id })).toBeNull();
+    });
+
+    test("rejects a signed-in non-admin with 403 and writes nothing", async () => {
+      mockStormGateMe({ role: 0 });
+      const payload = buildArticle();
+
+      const res = await api()
+        .post("/api/articles")
+        .set("Authorization", bearerToken())
+        .send(payload);
+
+      expect(res.status).toBe(403);
+      expect(await Articles.findOne({ article_id: payload.article_id })).toBeNull();
     });
   });
 
   describe("GET /api/articles/:id", () => {
     test("returns a previously-created article by slug", async () => {
-      mockStormGateMe();
+      mockStormGateMe({ role: 1 });
       const payload = buildArticle();
       await api().post("/api/articles").set("Authorization", bearerToken()).send(payload);
 
@@ -117,7 +131,7 @@ describe("Articles API", () => {
 
   describe("DELETE /api/articles/:id", () => {
     test("deletes an article; it is gone from the DB afterward", async () => {
-      mockStormGateMe();
+      mockStormGateMe({ role: 1 });
       const auth = bearerToken();
       const payload = buildArticle();
       await api().post("/api/articles").set("Authorization", auth).send(payload);

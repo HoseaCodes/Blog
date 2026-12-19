@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useContext } from 'react';
 import styled from 'styled-components';
 import { Link, useHistory } from 'react-router-dom';
-import Alert from 'react-bootstrap/Alert';
 import axios from 'axios';
 import { GlobalState } from '../../GlobalState';
 import { AiFillStar, AiFillPlayCircle, AiFillPauseCircle, AiFillStop, AiOutlineMail, AiOutlineLoading3Quarters } from 'react-icons/ai';
@@ -13,6 +12,8 @@ import { MdBookmarkBorder } from 'react-icons/md';
 import marked from 'marked';
 import { addVideoPosters } from '../../Utils/cloudinaryVideo';
 import TtsDebugPanel, { ttsDebugEnabled, ttsLog, traceUtterance } from './TtsDebugPanel';
+import Paywall from './Paywall';
+import PassBanner from './PassBanner';
 
 // =============================================
 // MEDIUM DESIGN TOKENS
@@ -105,29 +106,40 @@ const PaddingContent = styled.div`
   padding: 0;
 `;
 
-const MemberAlert = styled(Alert)`
-  background-color: ${mediumTheme.colors.background.light} !important;
-  border: 1px solid ${mediumTheme.colors.background.border} !important;
-  border-radius: 8px !important;
-  margin-bottom: ${mediumTheme.spacing.xl};
-  padding: ${mediumTheme.spacing.md} ${mediumTheme.spacing.lg} !important;
-  
-  p {
-    margin: 0 !important;
-    font-size: ${mediumTheme.typography.fontSize.sm};
-    color: ${mediumTheme.colors.text.secondary};
-    font-family: ${mediumTheme.typography.fontFamily.sansSerif};
-  }
-  
-  a {
-    color: ${mediumTheme.colors.accent.green};
-    text-decoration: none;
-    font-weight: ${mediumTheme.typography.fontWeight.medium};
-    
-    &:hover {
-      text-decoration: underline;
+// "Members" pill above the title of a members article.
+const MembersBadge = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: ${mediumTheme.spacing.sm};
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: ${mediumTheme.colors.accent.lightGreen};
+  color: ${mediumTheme.colors.accent.green};
+  font-family: ${mediumTheme.typography.fontFamily.sansSerif};
+  font-size: ${mediumTheme.typography.fontSize.xs};
+  font-weight: ${mediumTheme.typography.fontWeight.bold};
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+`;
+
+// Fades the last lines of a members article's free preview into the paywall.
+const PreviewFade = styled.div`
+  position: relative;
+
+  ${(p) => p.$on && `
+    max-height: none;
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 140px;
+      pointer-events: none;
+      background: linear-gradient(rgba(15, 18, 22, 0), ${mediumTheme.colors.background.white});
     }
-  }
+  `}
 `;
 
 const AuthorSection = styled.div`
@@ -868,9 +880,14 @@ const MainContainer = ({
   handleCheck,
   // Live preview of an unsaved draft: there is no article on the server yet,
   // so like, save, subscribe and admin actions must not fire.
-  preview = false
+  preview = false,
+  // Members articles: called when a pass link's countdown runs out, so the
+  // page re-checks access with the server.
+  onPassExpired
 }) => {
   const { _id, likes, title, subtitle, description, images, markdown, comments, commentCount } = detailArticle;
+  const locked = !preview && detailArticle.locked === true;
+  const isMembers = detailArticle.access === 'members';
   const globalState = useContext(GlobalState);
   const [token] = globalState.token;
   const history = useHistory();
@@ -1170,13 +1187,8 @@ const MainContainer = ({
     <StyledMainContainer>
       <PaddingContent>
         <section>
-          {user.name && (
-            <MemberAlert variant="light">
-              <p>
-                You have <strong>1</strong> free member-only story left this month.{' '}
-                <a href="/register">Sign up for Medium and get an extra one.</a>
-              </p>
-            </MemberAlert>
+          {detailArticle.accessVia === 'pass' && detailArticle.passExpiresAt && (
+            <PassBanner expiresAt={detailArticle.passExpiresAt} onExpired={onPassExpired} />
           )}
 
           <AuthorSection>
@@ -1235,6 +1247,11 @@ const MainContainer = ({
 
           <ArticleDivider />
 
+          {isMembers && (
+            <MembersBadge>
+              <AiFillStar aria-hidden="true" /> Members
+            </MembersBadge>
+          )}
           <BlogTitle>{title}</BlogTitle>
           {subtitle && <BlogSubTitle>{subtitle}</BlogSubTitle>}
           
@@ -1256,9 +1273,13 @@ const MainContainer = ({
                 </BlogContent>
                 )
               }
-              <BlogContent 
-                dangerouslySetInnerHTML={{ __html: addVideoPosters(marked(markdown || '')) }}
-              />
+              <PreviewFade $on={locked}>
+                <BlogContent
+                  dangerouslySetInnerHTML={{ __html: addVideoPosters(marked(markdown || '')) }}
+                />
+              </PreviewFade>
+
+              {locked && <Paywall article={detailArticle} defaultEmail={user?.email || ''} />}
 
               <StickyFooter>
                 <StickyContent>
@@ -1304,6 +1325,7 @@ const MainContainer = ({
                 </StickyContent>
               </StickyFooter>
 
+              {!locked && (
               <BlogNewsletter onSubmit={handleNewsletterSubmit}>
                 <div>
                   <h3>Get new posts in your inbox</h3>
@@ -1347,6 +1369,7 @@ const MainContainer = ({
                   </NewsletterDisclaimer>
                 </div>
               </BlogNewsletter>
+              )}
             </BlogPost>
 
             {isAdmin && isLoggedIn && !preview && (

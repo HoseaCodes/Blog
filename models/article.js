@@ -144,6 +144,27 @@ const articleSchema = new mongoose.Schema({
     newsletterSentAt: {
         type: Date,
         default: null
+    },
+    // Paywall. 'free' articles are public in full. 'members' articles send
+    // only the first previewPercent of the text to readers without access
+    // (see utils/paywall.js); subscribers, buyers, members, admins and
+    // holders of a valid pass link get the rest.
+    access: {
+        type: String,
+        enum: ['free', 'members'],
+        default: 'free'
+    },
+    previewPercent: {
+        type: Number,
+        default: 30,
+        min: 10,
+        max: 80
+    },
+    // One-time unlock price in cents. 0 hides the "buy this article" option.
+    price: {
+        type: Number,
+        default: 0,
+        min: 0
     }
 
 }, {

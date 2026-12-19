@@ -101,6 +101,11 @@ const BackLink = styled(Link)`
     color: #d2d8da;
     text-decoration: none;
   }
+
+  @media (max-width: 720px) {
+    min-height: 44px;
+    margin-bottom: 8px;
+  }
 `;
 
 const Header = styled.div`
@@ -182,6 +187,12 @@ const NewPostBtn = styled(Link)`
     transform: translateY(-1px);
     box-shadow: 0 10px 26px rgba(32, 106, 93, 0.4);
   }
+
+  @media (max-width: 720px) {
+    width: 100%;
+    justify-content: center;
+    min-height: 48px;
+  }
 `;
 
 const StatsRow = styled.div`
@@ -215,6 +226,10 @@ const StatCard = styled.div`
     text-transform: uppercase;
     color: #6b7479;
   }
+  @media (max-width: 720px) {
+    padding: 14px 16px;
+  }
+
   .value {
     font-size: 28px;
     font-weight: 800;
@@ -238,6 +253,11 @@ const SearchWrap = styled.div`
   min-width: 240px;
   max-width: 420px;
 
+  @media (max-width: 720px) {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
   svg {
     position: absolute;
     left: 12px;
@@ -259,6 +279,12 @@ const SearchInput = styled.input`
   outline: none;
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 
+  /* 16px stops iOS Safari zooming the page when the field is focused. */
+  @media (max-width: 720px) {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
   &::placeholder {
     color: #6b7479;
   }
@@ -271,6 +297,18 @@ const SearchInput = styled.input`
 const FilterChips = styled.div`
   display: inline-flex;
   gap: 6px;
+
+  /* Phones: one swipeable row rather than overflowing the page. */
+  @media (max-width: 720px) {
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
 `;
 
 const Chip = styled.button`
@@ -287,10 +325,18 @@ const Chip = styled.button`
     active ? "rgba(91, 179, 158, 0.12)" : "rgba(255, 255, 255, 0.02)"};
   color: ${({ active }) => (active ? "#5bb39e" : "#a3acb2")};
   transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 
-  &:hover {
-    color: #f4f6f8;
-    border-color: rgba(255, 255, 255, 0.18);
+  @media (hover: hover) {
+    &:hover {
+      color: #f4f6f8;
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+  }
+
+  @media (max-width: 720px) {
+    min-height: 40px;
   }
 `;
 
@@ -333,8 +379,12 @@ const ArticleCard = styled.article`
   @media (max-width: 900px) {
     grid-template-columns: 160px 1fr;
   }
+  /* Phones: small square thumbnail beside the text, so several posts fit on
+     screen instead of one full-width 4:3 image per post. */
   @media (max-width: 600px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px;
   }
 `;
 
@@ -345,6 +395,11 @@ const ArticleImage = styled.div`
   overflow: hidden;
   background: #14191e center / cover no-repeat;
   background-image: url(${({ bg }) => bg || FALLBACK_IMG});
+
+  @media (max-width: 600px) {
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+  }
 `;
 
 const ArticleBody = styled.div`
@@ -408,6 +463,10 @@ const ArticleTitle = styled(Link)`
     color: #5bb39e;
     text-decoration: none;
   }
+
+  @media (max-width: 600px) {
+    font-size: 16px;
+  }
 `;
 
 const ArticleExcerpt = styled.p`
@@ -454,6 +513,13 @@ const Actions = styled.div`
     margin-top: 4px;
     flex-wrap: wrap;
   }
+
+  /* Phones: 2x2 grid of equal, thumb-sized buttons. */
+  @media (max-width: 600px) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
 `;
 
 const IconBtn = styled.button`
@@ -473,9 +539,17 @@ const IconBtn = styled.button`
   white-space: nowrap;
   min-width: 110px;
   justify-content: flex-start;
+  touch-action: manipulation;
 
   svg {
     flex-shrink: 0;
+  }
+
+  @media (max-width: 600px) {
+    min-width: 0;
+    min-height: 44px;
+    justify-content: center;
+    font-size: 13px;
   }
 
   &:hover {
@@ -539,6 +613,11 @@ const PageBtn = styled.button`
   cursor: pointer;
   transition: all 0.18s ease;
 
+  @media (max-width: 720px) {
+    min-width: 44px;
+    height: 44px;
+  }
+
   &:hover:not(:disabled) {
     color: #f4f6f8;
     border-color: rgba(255, 255, 255, 0.18);
@@ -553,6 +632,12 @@ const PageInfo = styled.div`
   margin-left: 12px;
   font-size: 12px;
   color: #6b7479;
+
+  @media (max-width: 720px) {
+    flex-basis: 100%;
+    margin: 8px 0 0;
+    text-align: center;
+  }
 `;
 
 const formatDate = (date) =>

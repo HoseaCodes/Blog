@@ -8,17 +8,22 @@ import {
 } from "react-icons/fi";
 import moment from "moment";
 
+import { media } from "./responsive";
 const InsightsContainer = styled.div`
   padding: 1.5rem;
   background: rgba(15, 15, 35, 0.8);
   color: white;
   overflow-y: auto;
   height: 100%;
+
+  ${media.phone} {
+    padding: 1rem;
+  }
 `;
 
 const MetricsGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: 1rem;
   margin-bottom: 2rem;
 `;

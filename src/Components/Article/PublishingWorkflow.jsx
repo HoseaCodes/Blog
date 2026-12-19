@@ -9,6 +9,7 @@ import {
 } from "react-icons/fi";
 import moment from "moment";
 import { GlobalState } from "../../GlobalState";
+import { media } from "./responsive";
 
 const WorkflowContainer = styled.div`
   padding: 1.5rem;
@@ -16,6 +17,10 @@ const WorkflowContainer = styled.div`
   color: white;
   overflow-y: auto;
   height: 100%;
+
+  ${media.phone} {
+    padding: 1rem;
+  }
 `;
 
 const StatusCard = styled.div`
@@ -33,6 +38,11 @@ const StatusCard = styled.div`
   padding: 2rem;
   margin-bottom: 2rem;
   text-align: center;
+
+  ${media.phone} {
+    padding: 1.25rem 1rem;
+    margin-bottom: 1.25rem;
+  }
 `;
 
 const StatusTitle = styled.h2`
@@ -51,6 +61,16 @@ const StatusActions = styled.div`
   gap: 1rem;
   justify-content: center;
   flex-wrap: wrap;
+
+  /* Phones: full-width, stacked, thumb-sized buttons. */
+  ${media.phone} {
+    flex-direction: column;
+    gap: 0.625rem;
+
+    & > * {
+      width: 100%;
+    }
+  }
 `;
 
 const ActionButton = styled(motion.button)`
@@ -63,10 +83,15 @@ const ActionButton = styled(motion.button)`
   font-weight: 500;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
+  min-height: 44px;
+  touch-action: manipulation;
   
-  &:hover {
-    background: rgba(255, 255, 255, 0.2);
+  ${media.hover} {
+    &:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
   }
   
   &:disabled {
@@ -91,7 +116,8 @@ const SectionTitle = styled.h3`
 
 const PlatformGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  /* min(): a bare 300px minimum overflows a phone-width publish sheet. */
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 1rem;
 `;
 
@@ -101,10 +127,17 @@ const PlatformCard = styled.div`
   border-radius: 12px;
   padding: 1.5rem;
   transition: all 0.3s ease;
+  min-width: 0;
   
-  &:hover {
-    border-color: #5bb39e;
-    background: rgba(102, 126, 234, 0.1);
+  ${media.hover} {
+    &:hover {
+      border-color: #5bb39e;
+      background: rgba(102, 126, 234, 0.1);
+    }
+  }
+
+  ${media.phone} {
+    padding: 1rem;
   }
 `;
 
@@ -193,6 +226,10 @@ const ScheduleCard = styled.div`
   border-radius: 12px;
   padding: 1.5rem;
   margin-bottom: 1rem;
+
+  ${media.phone} {
+    padding: 1rem;
+  }
 `;
 
 const DateInput = styled.input`
@@ -203,6 +240,13 @@ const DateInput = styled.input`
   color: white;
   font-size: 0.875rem;
   margin-right: 1rem;
+
+  ${media.phone} {
+    width: 100%;
+    min-height: 44px;
+    margin: 0 0 0.75rem;
+    box-sizing: border-box;
+  }
   
   &:focus {
     outline: none;

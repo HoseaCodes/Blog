@@ -7,12 +7,17 @@ import {
   FiPlus, FiX, FiEdit3, FiLayers, FiStar, FiImage, FiUpload
 } from "react-icons/fi";
 
+import { media } from "./responsive";
 const MetadataContainer = styled.div`
   padding: 1.5rem;
   background: rgba(15, 15, 35, 0.8);
   color: white;
   overflow-y: auto;
   height: 100%;
+
+  ${media.phone} {
+    padding: 1rem;
+  }
 `;
 
 const Section = styled.div`

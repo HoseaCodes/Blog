@@ -6,6 +6,7 @@ import {
   FiDownload, FiCopy, FiSearch, FiFilter, FiGrid, FiList,
   FiPlay, FiPause, FiVolume2, FiMaximize2, FiCrop, FiZap
 } from "react-icons/fi";
+import { media } from "./responsive";
 
 const MediaContainer = styled.div`
   display: flex;
@@ -23,6 +24,13 @@ const MediaHeader = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
+
+  /* Phones: title + buttons on one row, search full-width below. */
+  ${media.phone} {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+  }
 `;
 
 const SearchBar = styled.div`
@@ -33,6 +41,13 @@ const SearchBar = styled.div`
   padding: 0.5rem 1rem;
   margin: 0 1rem;
   flex: 1;
+
+  ${media.phone} {
+    order: 3;
+    flex: 1 1 100%;
+    margin: 0;
+    min-height: 44px;
+  }
 `;
 
 const SearchInput = styled.input`
@@ -57,10 +72,19 @@ const ToolButton = styled(motion.button)`
   cursor: pointer;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
-  
-  &:hover {
-    background: rgba(102, 126, 234, 0.2);
+  touch-action: manipulation;
+
+  ${media.hover} {
+    &:hover {
+      background: rgba(102, 126, 234, 0.2);
+    }
+  }
+
+  ${media.phone} {
+    min-width: 44px;
+    min-height: 44px;
   }
 `;
 
@@ -68,6 +92,11 @@ const ContentArea = styled.div`
   flex: 1;
   position: relative;
   overflow: hidden;
+
+  /* Compact: the page scrolls, so a clipped pane would hide most items. */
+  ${media.compact} {
+    overflow: visible;
+  }
 `;
 
 const DropOverlay = styled(motion.div)`
@@ -108,6 +137,13 @@ const DropZone = styled.div`
 const MediaGrid = styled.div`
   display: grid;
   grid-template-columns: ${props => props.viewMode === 'grid' ? 'repeat(auto-fill, minmax(200px, 1fr))' : '1fr'};
+
+  /* Phones: two thumbnails per row instead of one 200px+ column. */
+  ${media.phone} {
+    grid-template-columns: ${props => props.viewMode === 'grid' ? 'repeat(auto-fill, minmax(140px, 1fr))' : '1fr'};
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
   gap: 1rem;
   padding: 1rem;
   overflow-y: auto;
@@ -176,6 +212,11 @@ const MediaActions = styled.div`
   ${MediaItem}:hover & {
     opacity: 1;
   }
+
+  /* Touch screens have no hover: without this, insert/delete are unreachable. */
+  ${media.touch} {
+    opacity: 1;
+  }
 `;
 
 const ActionBtn = styled(motion.button)`
@@ -185,9 +226,21 @@ const ActionBtn = styled(motion.button)`
   color: white;
   padding: 0.25rem;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
   
-  &:hover {
-    background: rgba(102, 126, 234, 0.7);
+  ${media.hover} {
+    &:hover {
+      background: rgba(102, 126, 234, 0.7);
+    }
+  }
+
+  ${media.touch} {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
   }
 `;
 
@@ -214,6 +267,17 @@ const ModalContent = styled(motion.div)`
   overflow: hidden;
   display: flex;
   flex-direction: column;
+
+  ${media.phone} {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    box-sizing: border-box;
+  }
 `;
 
 const ModalHeader = styled.div`
@@ -228,6 +292,17 @@ const FilterTabs = styled.div`
   display: flex;
   gap: 0.5rem;
   margin: 0 1rem;
+
+  ${media.phone} {
+    margin: 0.5rem 0 0;
+    padding: 0 0.75rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
 `;
 
 const FilterTab = styled(motion.button)`
@@ -238,9 +313,17 @@ const FilterTab = styled(motion.button)`
   border-radius: 6px;
   cursor: pointer;
   font-size: 0.75rem;
+  white-space: nowrap;
+  flex-shrink: 0;
   
-  &:hover {
-    border-color: #5bb39e;
+  ${media.hover} {
+    &:hover {
+      border-color: #5bb39e;
+    }
+  }
+
+  ${media.phone} {
+    min-height: 36px;
   }
 `;
 
@@ -253,7 +336,7 @@ const UploadProgress = styled(motion.div)`
   border-radius: 8px;
   padding: 1rem;
   z-index: 100;
-  min-width: 300px;
+  min-width: min(300px, calc(100vw - 2rem));
 `;
 
 const formatFileSize = (bytes) => {
@@ -437,6 +520,7 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
           </ToolButton>
           
           <ToolButton 
+            aria-label="Grid view"
             active={viewMode === 'grid'}
             onClick={() => setViewMode('grid')}
           >
@@ -444,6 +528,7 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
           </ToolButton>
           
           <ToolButton 
+            aria-label="List view"
             active={viewMode === 'list'}
             onClick={() => setViewMode('list')}
           >
@@ -593,6 +678,7 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
                   
                   <MediaActions>
                     <ActionBtn
+                      aria-label="Insert into article"
                       onClick={(e) => {
                         e.stopPropagation();
                         insertMedia(media);
@@ -603,6 +689,7 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
                       <FiCopy size={12} />
                     </ActionBtn>
                     <ActionBtn
+                      aria-label="Delete"
                       onClick={(e) => {
                         e.stopPropagation();
                         deleteMedia(media.id);

@@ -7,6 +7,7 @@ import {
   FiCopy, FiEdit3, FiImage, FiShare2, FiMonitor, FiClock,
   FiHash, FiPlus, FiZap, FiSettings
 } from "react-icons/fi";
+import { media } from "./responsive";
 
 const SEOContainer = styled.div`
   padding: 1.5rem;
@@ -15,6 +16,10 @@ const SEOContainer = styled.div`
   overflow-y: auto;
   height: 100%;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  ${media.phone} {
+    padding: 1rem;
+  }
 `;
 
 const ScoreCard = styled(motion.div)`
@@ -49,6 +54,11 @@ const ScoreBreakdown = styled.div`
   grid-template-columns: repeat(4, 1fr);
   gap: 1rem;
   margin-top: 1rem;
+
+  ${media.phone} {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+  }
 `;
 
 const MiniScore = styled.div`

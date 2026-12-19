@@ -8,12 +8,17 @@ import {
 import moment from "moment";
 import AdminCommentManager from "./AdminCommentManager";
 
+import { media } from "./responsive";
 const CollaborationContainer = styled.div`
   padding: 1.5rem;
   background: rgba(15, 15, 35, 0.8);
   color: white;
   overflow-y: auto;
   height: 100%;
+
+  ${media.phone} {
+    padding: 1rem;
+  }
 `;
 
 const Section = styled.div`

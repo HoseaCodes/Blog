@@ -50,6 +50,11 @@ const SOCIALS = [
 const FooterRoot = styled.footer`
   position: relative;
   width: 100%;
+  /* The app has no global border-box reset: with content-box, width:100% plus
+     the side padding made the footer 36px wider than the screen on phones.
+     That widened the mobile layout viewport and clipped the right edge of
+     every position:fixed modal (publish sheet, AI assistant). */
+  box-sizing: border-box;
   background: #0a0c0f;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
   padding: 80px 24px 32px;

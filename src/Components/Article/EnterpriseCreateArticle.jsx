@@ -24,12 +24,38 @@ import PerformanceInsights from "./PerformanceInsights";
 import AdvancedBlocks from "./AdvancedBlocks";
 import PublishSuccess from "./PublishSuccess";
 import CollaborationPanel from "./CollaborationPanel";
+import useWindowSize from "../../Utils/useWindowSize";
+import { media, isCompactWidth, isPhoneWidth } from "./responsive";
 
 const EnterpriseContainer = styled.div`
   min-height: 100vh;
+  min-height: 100dvh;
   background: linear-gradient(135deg, #0f1216 0%, #14191e 50%, #0f1216 100%);
   color: #ffffff;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* clip, not hidden: hidden would make this a scroll container and break the
+     sticky HeaderBar. */
+  overflow-x: clip;
+
+  /* The app has no global border-box reset, so panel fields declared as
+     width:100% + padding (AI prompt, comments, metadata inputs) rendered
+     wider than their container and ran off the right edge. */
+  input,
+  textarea,
+  select {
+    box-sizing: border-box;
+  }
+
+  /* iOS Safari zooms the page into any field whose text is under 16px and
+     never zooms back out. Every panel in this editor uses 12-14px inputs, so
+     normalise them here once instead of in each component. */
+  ${media.phone} {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
 `;
 
 const HeaderBar = styled(motion.header)`
@@ -40,10 +66,22 @@ const HeaderBar = styled(motion.header)`
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 1rem;
   position: sticky;
   top: 0;
   z-index: 1000;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+
+  ${media.compact} {
+    padding: 0.75rem 1rem;
+    flex-wrap: wrap;
+  }
+
+  ${media.phone} {
+    padding: 0.5rem 0.75rem;
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+    gap: 0.5rem;
+  }
 `;
 
 const Logo = styled.div`
@@ -53,47 +91,87 @@ const Logo = styled.div`
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  white-space: nowrap;
+
+  ${media.phone} {
+    font-size: 1.125rem;
+  }
 `;
 
 const ActionBar = styled.div`
   display: flex;
   gap: 1rem;
   align-items: center;
+
+  ${media.compact} {
+    gap: 0.5rem;
+  }
 `;
 
 const QuickAction = styled(motion.button)`
   background: ${props => props.primary ? 'linear-gradient(45deg, #5bb39e 0%, #206a5d 100%)' : 'rgba(255, 255, 255, 0.1)'};
   border: none;
   padding: 0.75rem 1.5rem;
+  min-height: 44px;
   border-radius: 12px;
   color: white;
   font-weight: 500;
   cursor: ${props => props.disabled ? 'not-allowed' : 'pointer'};
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
+  white-space: nowrap;
   backdrop-filter: blur(10px);
   transition: all 0.3s ease;
   opacity: ${props => props.disabled ? 0.6 : 1};
+  touch-action: manipulation;
 
-  &:hover {
-    transform: ${props => props.disabled ? 'none' : 'translateY(-2px)'};
-    box-shadow: ${props => props.disabled ? 'none' : '0 8px 25px rgba(102, 126, 234, 0.4)'};
+  ${media.hover} {
+    &:hover {
+      transform: ${props => props.disabled ? 'none' : 'translateY(-2px)'};
+      box-shadow: ${props => props.disabled ? 'none' : '0 8px 25px rgba(102, 126, 234, 0.4)'};
+    }
+  }
+
+  ${media.compact} {
+    padding: 0.625rem 1rem;
+  }
+
+  /* Phones: secondary actions collapse to 44px icon buttons (they keep an
+     aria-label); the primary Publish action keeps its text. */
+  ${media.phone} {
+    min-width: 44px;
+    padding: 0.625rem ${props => props.primary ? '1rem' : '0.75rem'};
+
+    .qa-label {
+      display: ${props => props.primary ? 'inline' : 'none'};
+    }
   }
 `;
 
 const MainLayout = styled.div`
   display: grid;
-  grid-template-columns: 1fr 350px;
+  grid-template-columns: minmax(0, 1fr) 350px;
   min-height: calc(100vh - 80px);
   gap: 1px;
   background: rgba(255, 255, 255, 0.05);
+
+  ${media.compact} {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
 `;
 
 const EditorArea = styled.div`
   background: rgba(15, 15, 35, 0.8);
   display: flex;
   flex-direction: column;
+  min-width: 0;
+
+  ${media.compact} {
+    min-height: calc(100dvh - 120px);
+  }
 `;
 
 const SidePanel = styled(motion.div)`
@@ -101,12 +179,31 @@ const SidePanel = styled(motion.div)`
   backdrop-filter: blur(20px);
   border-left: 1px solid rgba(255, 255, 255, 0.1);
   overflow-y: auto;
+
+  ${media.compact} {
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 `;
 
 const TabContainer = styled.div`
   display: flex;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(0, 0, 0, 0.3);
+
+  /* Compact: the tabs sit above the editor as a swipeable strip instead of
+     seven 50px-wide buttons squeezed into the side panel. */
+  ${media.compact} {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
 `;
 
 const Tab = styled(motion.button)`
@@ -114,6 +211,7 @@ const Tab = styled(motion.button)`
   padding: 1rem;
   background: ${props => props.active ? 'rgba(102, 126, 234, 0.3)' : 'transparent'};
   border: none;
+  border-bottom: 2px solid ${props => props.active ? '#5bb39e' : 'transparent'};
   color: ${props => props.active ? '#5bb39e' : '#6b7479'};
   font-weight: ${props => props.active ? '600' : '400'};
   cursor: pointer;
@@ -122,10 +220,21 @@ const Tab = styled(motion.button)`
   justify-content: center;
   gap: 0.5rem;
   transition: all 0.3s ease;
+  touch-action: manipulation;
 
-  &:hover {
-    background: rgba(102, 126, 234, 0.2);
-    color: #5bb39e;
+  ${media.hover} {
+    &:hover {
+      background: rgba(102, 126, 234, 0.2);
+      color: #5bb39e;
+    }
+  }
+
+  ${media.compact} {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0.625rem 1rem;
+    white-space: nowrap;
+    scroll-snap-align: start;
   }
 `;
 
@@ -137,6 +246,17 @@ const StatusIndicator = styled.div`
   background: rgba(0, 0, 0, 0.3);
   border-radius: 8px;
   font-size: 0.85rem;
+  min-width: 0;
+
+  /* Compact: drop to its own full-width row under the logo and actions. */
+  ${media.compact} {
+    order: 3;
+    flex: 1 1 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.75rem;
+  }
 `;
 
 const StatusDot = styled.div`
@@ -242,6 +362,9 @@ function EnterpriseCreateArticle() {
   const [token] = state.token;
   const [mongoId, setMongoId] = useState(null);
   const [editLoading, setEditLoading] = useState(!!editId);
+  const { width: viewportWidth } = useWindowSize();
+  const isCompact = isCompactWidth(viewportWidth);
+  const isPhone = isPhoneWidth(viewportWidth);
   
   // Core article state
   const [article, setArticle] = useState({
@@ -788,6 +911,25 @@ function EnterpriseCreateArticle() {
     { id: "versions", label: "Versions", icon: FiClock }
   ];
 
+  const tabBar = (
+    <TabContainer role="tablist" aria-label="Editor sections">
+      {tabs.map(tab => (
+        <Tab
+          key={tab.id}
+          role="tab"
+          aria-selected={activeTab === tab.id}
+          active={activeTab === tab.id}
+          onClick={() => setActiveTab(tab.id)}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+        >
+          <tab.icon size={16} />
+          <span style={{ fontSize: isCompact ? '0.8125rem' : '0.75rem' }}>{tab.label}</span>
+        </Tab>
+      ))}
+    </TabContainer>
+  );
+
   const renderTabContent = () => {
     switch (activeTab) {
       case "editor":
@@ -888,9 +1030,10 @@ function EnterpriseCreateArticle() {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={handleAIAssistantOpen}
+            aria-label="AI Assistant"
           >
             <FiStar />
-            AI Assistant
+            <span className="qa-label">AI Assistant</span>
             {selectedText && (
               <span style={{ 
                 background: 'rgba(255,255,255,0.2)', 
@@ -909,17 +1052,19 @@ function EnterpriseCreateArticle() {
             disabled={isAutoSaving}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
+            aria-label={isAutoSaving ? 'Saving' : 'Save draft'}
           >
             <FiSave />
-            {isAutoSaving ? 'Saving...' : 'Save Draft'}
+            <span className="qa-label">{isAutoSaving ? 'Saving...' : 'Save Draft'}</span>
           </QuickAction>
 
           <QuickAction
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
+            aria-label="Preview"
           >
             <FiEye />
-            Preview
+            <span className="qa-label">Preview</span>
           </QuickAction>
 
           <QuickAction
@@ -930,41 +1075,38 @@ function EnterpriseCreateArticle() {
             whileTap={{ scale: 0.95 }}
           >
             <FiUpload />
-            {isAutoSaving
-              ? 'Publishing...'
-              : article.status === 'published'
-              ? 'Publishing options'
-              : article.status === 'scheduled'
-              ? 'Manage schedule'
-              : 'Publish'}
+            <span className="qa-label">
+              {isAutoSaving
+                ? 'Publishing...'
+                : isPhone
+                ? 'Publish'
+                : article.status === 'published'
+                ? 'Publishing options'
+                : article.status === 'scheduled'
+                ? 'Manage schedule'
+                : 'Publish'}
+            </span>
           </QuickAction>
         </ActionBar>
       </HeaderBar>
 
       <MainLayout>
         <EditorArea>
+          {/* Compact screens get the tabs above the editor; the side panel is
+              below the fold there and would hide the navigation. */}
+          {isCompact && tabBar}
           {renderTabContent()}
         </EditorArea>
 
+        {/* On compact screens the panel only holds the Editor tab's Quick
+            Tools, so skip it elsewhere rather than leave an empty block. */}
+        {(!isCompact || activeTab === "editor") && (
         <SidePanel
-          initial={{ x: 350 }}
-          animate={{ x: sidebarCollapsed ? 300 : 0 }}
+          initial={isCompact ? false : { x: 350 }}
+          animate={{ x: !isCompact && sidebarCollapsed ? 300 : 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
         >
-          <TabContainer>
-            {tabs.map(tab => (
-              <Tab
-                key={tab.id}
-                active={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-              >
-                <tab.icon size={16} />
-                <span style={{ fontSize: '0.75rem' }}>{tab.label}</span>
-              </Tab>
-            ))}
-          </TabContainer>
+          {!isCompact && tabBar}
 
           <div style={{ padding: '1rem' }}>
             {activeTab === "editor" && (
@@ -998,9 +1140,10 @@ function EnterpriseCreateArticle() {
                 )}
               </motion.div>
             )}
-            
+
           </div>
         </SidePanel>
+        )}
       </MainLayout>
 
       <AnimatePresence>
@@ -1025,16 +1168,21 @@ function EnterpriseCreateArticle() {
             onClick={() => setAiAssistantOpen(false)}
           >
             <motion.div
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.8, opacity: 0 }}
+              initial={isPhone ? { y: '100%' } : { scale: 0.8, opacity: 0 }}
+              animate={isPhone ? { y: 0 } : { scale: 1, opacity: 1 }}
+              exit={isPhone ? { y: '100%' } : { scale: 0.8, opacity: 0 }}
               style={{
                 background: 'linear-gradient(135deg, #14191e 0%, #0f1216 100%)',
-                border: '1px solid rgba(255, 255, 255, 0.2)',
-                borderRadius: '20px',
-                width: '90%',
+                border: isPhone ? 'none' : '1px solid rgba(255, 255, 255, 0.2)',
+                borderRadius: isPhone ? 0 : '20px',
+                // Phones: take the whole screen. 90% x 80% leaves a sliver of
+                // backdrop that's easy to tap by accident, closing the panel.
+                width: isPhone ? '100%' : '90%',
                 maxWidth: '1200px',
-                height: '80%',
+                height: isPhone ? '100dvh' : '80%',
+                paddingTop: isPhone ? 'env(safe-area-inset-top)' : 0,
+                paddingBottom: isPhone ? 'env(safe-area-inset-bottom)' : 0,
+                boxSizing: 'border-box',
                 overflow: 'hidden'
               }}
               onClick={(e) => e.stopPropagation()}
@@ -1068,24 +1216,26 @@ function EnterpriseCreateArticle() {
               background: 'rgba(0, 0, 0, 0.7)',
               zIndex: 1000,
               display: 'flex',
-              alignItems: 'center',
+              // Phones: a bottom sheet, reachable with a thumb.
+              alignItems: isPhone ? 'flex-end' : 'center',
               justifyContent: 'center',
-              padding: '2rem'
+              padding: isPhone ? 0 : '2rem'
             }}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 12 }}
-              transition={{ duration: 0.18 }}
+              initial={isPhone ? { y: '100%' } : { opacity: 0, scale: 0.96, y: 12 }}
+              animate={isPhone ? { y: 0 } : { opacity: 1, scale: 1, y: 0 }}
+              exit={isPhone ? { y: '100%' } : { opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: isPhone ? 0.25 : 0.18 }}
               onClick={(e) => e.stopPropagation()}
               style={{
                 background: '#0f0f23',
                 border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: '16px',
+                borderRadius: isPhone ? '16px 16px 0 0' : '16px',
                 width: '100%',
                 maxWidth: '720px',
-                maxHeight: '90vh',
+                maxHeight: isPhone ? '92dvh' : '90vh',
+                paddingBottom: isPhone ? 'env(safe-area-inset-bottom)' : 0,
                 display: 'flex',
                 flexDirection: 'column',
                 overflow: 'hidden'
@@ -1113,6 +1263,9 @@ function EnterpriseCreateArticle() {
                     cursor: 'pointer',
                     fontSize: '1.25rem',
                     lineHeight: 1,
+                    minWidth: '44px',
+                    minHeight: '44px',
+                    margin: '-0.5rem -0.75rem -0.5rem 0',
                     padding: '0.25rem'
                   }}
                 >

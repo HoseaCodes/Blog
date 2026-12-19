@@ -25,7 +25,7 @@ import AdvancedBlocks from "./AdvancedBlocks";
 import PublishSuccess from "./PublishSuccess";
 import CollaborationPanel from "./CollaborationPanel";
 import useWindowSize from "../../Utils/useWindowSize";
-import { media, isCompactWidth, isPhoneWidth } from "./responsive";
+import { media, isCompactWidth, isPhoneWidth, PHONE_MAX } from "./responsive";
 
 const EnterpriseContainer = styled.div`
   min-height: 100vh;
@@ -434,6 +434,26 @@ function EnterpriseCreateArticle() {
   const [activeTab, setActiveTab] = useState("editor");
   const [editorMode, setEditorMode] = useState("markdown");
   const [previewMode, setPreviewMode] = useState("desktop");
+  // Editor layout: write | split | preview. Phones open in write, since split
+  // is two ~190px columns there. Lives here so the header Preview button and
+  // EditorCore's own toolbar share it.
+  const [viewMode, setViewMode] = useState(() =>
+    typeof window !== "undefined" && window.innerWidth <= PHONE_MAX ? "write" : "split"
+  );
+  // Where header Preview returns to when toggled off.
+  const lastEditViewRef = useRef(viewMode === "preview" ? "write" : viewMode);
+  useEffect(() => {
+    if (viewMode !== "preview") lastEditViewRef.current = viewMode;
+  }, [viewMode]);
+  const isPreviewing = activeTab === "editor" && viewMode === "preview";
+  const handleTogglePreview = () => {
+    if (isPreviewing) {
+      setViewMode(lastEditViewRef.current);
+    } else {
+      setActiveTab("editor");
+      setViewMode("preview");
+    }
+  };
   const [aiAssistantOpen, setAiAssistantOpen] = useState(false);
   const [selectedText, setSelectedText] = useState("");
   const [isAutoSaving, setIsAutoSaving] = useState(false);
@@ -944,12 +964,15 @@ function EnterpriseCreateArticle() {
           aiAPI={aiAPI}
           mediaAPI={mediaAPI}
           onTextSelection={handleTextSelection}
+          viewMode={viewMode}
+          setViewMode={setViewMode}
         />;
       case "media":
         return <MediaLibrary
           article={article}
           updateArticle={updateArticle}
           mediaAPI={mediaAPI}
+          onInserted={() => setActiveTab("editor")}
         />;
       case "metadata":
         return <MetadataPanel
@@ -1059,12 +1082,14 @@ function EnterpriseCreateArticle() {
           </QuickAction>
 
           <QuickAction
+            onClick={handleTogglePreview}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            aria-label="Preview"
+            aria-label={isPreviewing ? "Back to editing" : "Preview"}
+            aria-pressed={isPreviewing}
           >
-            <FiEye />
-            <span className="qa-label">Preview</span>
+            {isPreviewing ? <FiEdit3 /> : <FiEye />}
+            <span className="qa-label">{isPreviewing ? "Edit" : "Preview"}</span>
           </QuickAction>
 
           <QuickAction

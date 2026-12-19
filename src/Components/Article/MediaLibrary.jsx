@@ -3,10 +3,32 @@ import { motion, AnimatePresence } from "framer-motion";
 import styled from "styled-components";
 import { 
   FiUpload, FiImage, FiVideo, FiFile, FiTrash2, FiEdit3,
-  FiDownload, FiCopy, FiSearch, FiFilter, FiGrid, FiList,
-  FiPlay, FiPause, FiVolume2, FiMaximize2, FiCrop, FiZap
+  FiDownload, FiSearch, FiFilter, FiGrid, FiList,
+  FiPlay, FiPause, FiVolume2, FiMaximize2, FiCrop, FiZap, FiPlus, FiLink
 } from "react-icons/fi";
 import { media } from "./responsive";
+import { useNotification } from "../../GlobalState";
+import { describeUploadError } from "./uploadError";
+
+// Must match controllers/upload.js. Checked before uploading so a phone doesn't
+// send 100+ MB only to have the server reject it.
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
+const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
+const MAX_IMAGE_MB = 10;
+const MAX_VIDEO_MB = 100;
+const ACCEPT = [...IMAGE_TYPES, ...VIDEO_TYPES].join(',');
+
+const precheckFile = (file) => {
+  const isVideo = VIDEO_TYPES.includes(file.type);
+  if (!isVideo && !IMAGE_TYPES.includes(file.type)) {
+    return `${file.name}: unsupported format (${file.type || 'unknown'}). Use JPEG, PNG, GIF, WebP, SVG, MP4, MOV or WebM.`;
+  }
+  const maxMb = isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB;
+  if (file.size > maxMb * 1024 * 1024) {
+    return `${file.name} is ${(file.size / (1024 * 1024)).toFixed(1)} MB; ${isVideo ? 'videos' : 'images'} can be up to ${maxMb} MB.`;
+  }
+  return null;
+};
 
 const MediaContainer = styled.div`
   display: flex;
@@ -365,7 +387,39 @@ const cloudinaryResourceToMedia = (r) => {
   };
 };
 
-function MediaLibrary({ article, updateArticle, mediaAPI }) {
+// The snippet that goes into the article body for a library item.
+const mediaMarkdown = (media) => {
+  if (media.type === 'image') return `![${media.alt || media.name}](${media.url})`;
+  if (media.type === 'video') {
+    // Ask Cloudinary for an MP4 rendition: iPhone uploads are .mov, which
+    // only Safari plays. playsinline keeps iOS from forcing fullscreen.
+    const mp4Url = media.url.replace(/\.(mov|webm|m4v)$/i, '.mp4');
+    return `<video controls playsinline preload="metadata" style="max-width:100%">\n  <source src="${mp4Url}" type="video/mp4">\n  Your browser does not support the video tag.\n</video>`;
+  }
+  return `[${media.name}](${media.url})`;
+};
+
+// navigator.clipboard needs a secure context and a user gesture; older iOS
+// Safari lacks it, so fall back to a selected off-screen textarea.
+const copyText = async (text) => {
+  if (navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (_) { /* fall through */ }
+  }
+  const el = document.createElement('textarea');
+  el.value = text;
+  el.setAttribute('readonly', '');
+  el.style.cssText = 'position:fixed;top:0;left:-9999px;font-size:16px';
+  document.body.appendChild(el);
+  el.select();
+  el.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+  document.body.removeChild(el);
+  return ok;
+};
+
+function MediaLibrary({ article, updateArticle, mediaAPI, onInserted }) {
+  const notify = useNotification();
   const [viewMode, setViewMode] = useState('grid');
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all');
@@ -422,6 +476,12 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
+      const problem = precheckFile(file);
+      if (problem) {
+        notify({ type: 'error', message: problem });
+        setUploadProgress(prev => [...prev, { name: file.name, status: 'failed', progress: 0 }]);
+        continue;
+      }
       try {
         setUploadProgress(prev => [
           ...prev,
@@ -438,7 +498,9 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
           )
         );
       } catch (error) {
-        console.error('Upload failed:', error);
+        const message = describeUploadError(error, file);
+        console.error('[upload-debug] MediaLibrary', message, error);
+        notify({ type: 'error', message });
         setUploadProgress(prev =>
           prev.map(item =>
             item.name === file.name
@@ -463,26 +525,30 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
   });
 
   const insertMedia = (media) => {
-    let markdown;
-    if (media.type === 'image') {
-      markdown = `![${media.alt || media.name}](${media.url})`;
-    } else if (media.type === 'video') {
-      markdown = `\n\n<video controls>\n  <source src="${media.url}" type="video/mp4">\n  Your browser does not support the video tag.\n</video>\n\n`;
-    } else {
-      markdown = `[${media.name}](${media.url})`;
-    }
-    
-    updateArticle({
-      content: (article.content || '') + '\n' + markdown
-    });
+    const content = article.content || '';
+    const separator = content && !content.endsWith('\n\n') ? (content.endsWith('\n') ? '\n' : '\n\n') : '';
+    updateArticle({ content: `${content}${separator}${mediaMarkdown(media)}\n` });
+    setSelectedMedia(null);
+    notify({ type: 'success', message: `Added "${media.name}" to the end of your article.` });
+    onInserted?.();
   };
 
-  const deleteMedia = async (mediaId) => {
+  const copyMediaLink = async (media) => {
+    const ok = await copyText(mediaMarkdown(media));
+    notify(ok
+      ? { type: 'success', message: 'Copied. Paste it anywhere in your article.' }
+      : { type: 'error', message: 'Could not copy. Use Insert instead.' });
+  };
+
+  const deleteMedia = async (item) => {
     if (!mediaAPI?.deleteMedia) return;
     try {
-      await mediaAPI.deleteMedia(mediaId);
+      const resourceType = item.type === 'video' ? 'video' : item.type === 'image' ? 'image' : 'raw';
+      await mediaAPI.deleteMedia(item.id, resourceType);
     } catch (err) {
-      console.error('Delete failed:', err);
+      const message = `Delete failed${err?.response?.status ? ` [${err.response.status}]` : ''}: ${err?.response?.data?.msg || err?.message || 'unknown error'}`;
+      console.error('[media] ' + message, err);
+      notify({ type: 'error', message });
     }
   };
 
@@ -560,7 +626,7 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
         ref={fileInputRef}
         type="file"
         multiple
-        accept="image/*,video/*,.pdf,.doc,.docx,.txt"
+        accept={ACCEPT}
         style={{ display: 'none' }}
         onChange={(e) => handleFileUpload(Array.from(e.target.files))}
       />
@@ -641,7 +707,7 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
             <FiUpload size={48} style={{ marginBottom: '1rem', opacity: 0.6 }} />
             <h3>Drop files here or click to upload</h3>
             <p style={{ opacity: 0.7, margin: '0.5rem 0' }}>
-              Supports images, videos, PDFs, and documents
+              Images up to {MAX_IMAGE_MB} MB · MP4, MOV or WebM videos up to {MAX_VIDEO_MB} MB
             </p>
             <p style={{ fontSize: '0.75rem', opacity: 0.5 }}>
               Max file size: 100MB
@@ -679,6 +745,7 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
                   <MediaActions>
                     <ActionBtn
                       aria-label="Insert into article"
+                      title="Insert into article"
                       onClick={(e) => {
                         e.stopPropagation();
                         insertMedia(media);
@@ -686,13 +753,25 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.9 }}
                     >
-                      <FiCopy size={12} />
+                      <FiPlus size={14} />
+                    </ActionBtn>
+                    <ActionBtn
+                      aria-label="Copy markdown"
+                      title="Copy markdown"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        copyMediaLink(media);
+                      }}
+                      whileHover={{ scale: 1.1 }}
+                      whileTap={{ scale: 0.9 }}
+                    >
+                      <FiLink size={12} />
                     </ActionBtn>
                     <ActionBtn
                       aria-label="Delete"
                       onClick={(e) => {
                         e.stopPropagation();
-                        deleteMedia(media.id);
+                        deleteMedia(media);
                       }}
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.9 }}
@@ -748,10 +827,13 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
                 <h3 style={{ margin: 0 }}>{selectedMedia.name}</h3>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <ToolButton onClick={() => insertMedia(selectedMedia)}>
-                    <FiCopy size={16} />
+                    <FiPlus size={16} />
                     Insert
                   </ToolButton>
-                  <ToolButton onClick={() => setSelectedMedia(null)}>
+                  <ToolButton aria-label="Copy markdown" onClick={() => copyMediaLink(selectedMedia)}>
+                    <FiLink size={16} />
+                  </ToolButton>
+                  <ToolButton aria-label="Close preview" onClick={() => setSelectedMedia(null)}>
                     ×
                   </ToolButton>
                 </div>

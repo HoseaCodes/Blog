@@ -2,8 +2,11 @@
   position: fixed;
   top: 5%;
   right: 10px;
-  width: 300px;
-  z-index: 1;
+  width: min(300px, calc(100vw - 20px));
+  /* Toasts must sit above everything: at z-index 1 they rendered underneath
+     the editor's sticky header (1000) and its modals (10000), so save and
+     upload errors were never visible there. */
+  z-index: 11000;
 }
 
 .notification-item {

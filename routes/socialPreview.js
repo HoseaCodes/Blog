@@ -4,7 +4,7 @@ import Articles from '../models/article.js';
 
 const router = express.Router();
 
-const SITE_URL = (process.env.SITE_URL || 'https://hoseacodes.com').replace(/\/$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://www.hoseacodes.com').replace(/\/$/, '');
 const DEFAULT_OG_IMAGE = `${SITE_URL}/logo.png`;
 
 const CRAWLER_UA_RE =

@@ -3,7 +3,7 @@ import Logger from "./logger.js";
 
 const logger = new Logger("email");
 
-const SITE_URL = (process.env.SITE_URL || "https://hoseacodes.com").replace(/\/$/, "");
+const SITE_URL = (process.env.SITE_URL || "https://www.hoseacodes.com").replace(/\/$/, "");
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const RESEND_FROM = process.env.RESEND_FROM || "newsletter@hoseacodes.com";
 

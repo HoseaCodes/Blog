@@ -381,7 +381,7 @@ function PublishingWorkflow({
     }
   };
 
-  const SITE_URL = 'https://hoseacodes.com';
+  const SITE_URL = 'https://www.hoseacodes.com';
 
   const handleGenerateLinkedInIntro = async () => {
     if (linkedinGenerating) return;

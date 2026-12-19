@@ -9,8 +9,8 @@ import SideBar from '../../../Components/NavBar/SideBar';
 import MainContainer from '../../../Components/Article/MainContainer';
 import RightColumn from '../../../Components/Article/RightColumn';
 
-const SITE_URL = 'https://hoseacodes.com';
-const DEFAULT_OG_IMAGE = 'https://hoseacodes.com/logo.png';
+const SITE_URL = 'https://www.hoseacodes.com';
+const DEFAULT_OG_IMAGE = 'https://www.hoseacodes.com/logo.png';
 
 const stripMarkdown = (md = '') =>
   md

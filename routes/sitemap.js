@@ -4,7 +4,7 @@ import Projects from '../models/project.js';
 
 const router = express.Router();
 
-const SITE_URL = (process.env.SITE_URL || 'https://hoseacodes.com').replace(/\/$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://www.hoseacodes.com').replace(/\/$/, '');
 
 const STATIC_URLS = [
   { path: '/', changefreq: 'weekly', priority: '1.0' },

@@ -79,10 +79,12 @@ function MediaAPI(token) {
     };
 
     // Delete media
-    const deleteMedia = async (publicId) => {
+    // DELETE /api/media is the real route; '/api/upload/destroy' never existed.
+    // resource_type matters: Cloudinary keeps videos apart from images.
+    const deleteMedia = async (publicId, resourceType = 'image') => {
         try {
-            const res = await axios.delete('/api/upload/destroy', {
-                data: { public_id: publicId },
+            const res = await axios.delete('/api/media', {
+                data: { public_id: publicId, resource_type: resourceType },
                 headers: { Authorization: token }
             });
             setCallback(!callback);

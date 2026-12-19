@@ -7,6 +7,14 @@ const logger = new Logger('articles')
 
 dotenv.config();
 
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
+// video/quicktime is what an iPhone records (.mov). Cloudinary stores videos
+// under a separate resource_type, so they need resource_type: 'video'.
+const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+// Cloudinary's standard per-file video limit; larger needs upload_large.
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+
 // Best-effort cleanup. Throwing here (as this used to) runs outside any request
 // handler and crashes the whole process over a stray temp file.
 const removeTmp = (path) => {
@@ -90,17 +98,17 @@ async function uploadImage(req, res) {
         mimetype: file.mimetype 
       });
 
-      // Increase file size limit to 10MB
-      if (file.size > 10 * 1024 * 1024) {
+      const isVideo = VIDEO_TYPES.includes(file.mimetype);
+      const isImage = IMAGE_TYPES.includes(file.mimetype);
+
+      if (!isImage && !isVideo) {
           removeTmp(file.tempFilePath)
-          return res.status(400).json({ msg: "File size too large (max 10MB)" })
+          return res.status(400).json({ msg: "File format not supported. Please upload a JPEG, PNG, GIF, WebP, or SVG image, or an MP4, MOV, or WebM video" })
       }
 
-      // Support more image formats
-      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
-      if (!allowedTypes.includes(file.mimetype)) {
+      if (file.size > (isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) {
           removeTmp(file.tempFilePath)
-          return res.status(400).json({ msg: "File format not supported. Please upload JPEG, PNG, GIF, WebP, or SVG" })
+          return res.status(400).json({ msg: `File size too large (max ${isVideo ? 100 : 10}MB)` })
       }
 
       res.clearCookie('cloudinary-cache');
@@ -109,7 +117,8 @@ async function uploadImage(req, res) {
       const folder = req.body.folder || 'HoseaCodes';
       logger.info('Uploading to Cloudinary:', { folder, fileName: file.name });
 
-      cloudinary.v2.uploader.upload(file.tempFilePath, { folder }, async (err, result) => {
+      const resourceType = isVideo ? 'video' : 'image';
+      cloudinary.v2.uploader.upload(file.tempFilePath, { folder, resource_type: resourceType }, async (err, result) => {
           if (err) {
             removeTmp(file.tempFilePath);
             return respondCloudinaryError(res, err, 'upload');
@@ -129,6 +138,7 @@ async function uploadImage(req, res) {
               url: result.secure_url,
               originalName: file.name,
               cloudinaryId: result.public_id,
+              resourceType: result.resource_type,
               format: result.format,
               size: result.bytes
             }

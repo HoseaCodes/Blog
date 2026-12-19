@@ -24,7 +24,12 @@ export async function getMediaLibrary(req, res) {
 
     const { folder } = req.query;
     
-    const searchExpression = folder ? `folder:HoseaCodes/${folder}/*` : 'folder:HoseaCodes/*';
+    // The editor uploads to the top-level "blog-articles" folder, but this only
+    // listed HoseaCodes/*, so nothing uploaded from the editor ever showed up
+    // in its own media library. List both by default.
+    const searchExpression = folder
+      ? `folder:HoseaCodes/${folder}/*`
+      : 'folder:HoseaCodes/* OR folder:blog-articles/*';
     
     logger.info('Cloudinary search:', { expression: searchExpression });
     
@@ -51,9 +56,17 @@ export async function getMediaLibrary(req, res) {
 // Delete media (using existing destroy functionality)
 export async function deleteMedia(req, res) {
   try {
-    const { public_id } = req.body;
-    
-    await cloudinary.v2.uploader.destroy(public_id);
+    const { public_id, resource_type } = req.body;
+    if (!public_id) return res.status(400).json({ msg: 'public_id is required' });
+
+    // Videos live under resource_type "video"; destroying with the default
+    // ("image") finds nothing. Cloudinary reports that as { result: 'not found' }
+    // rather than an error, so check the result instead of assuming success.
+    const type = ['image', 'video', 'raw'].includes(resource_type) ? resource_type : 'image';
+    const result = await cloudinary.v2.uploader.destroy(public_id, { resource_type: type });
+    if (result?.result !== 'ok') {
+      return res.status(404).json({ msg: `Media not deleted: ${result?.result || 'unknown result'}` });
+    }
     
     logger.info(`Media deleted: ${public_id}`);
     

@@ -14,12 +14,18 @@ function MediaAPI(token) {
     const [callback, setCallback] = useState(false);
 
     // Get media library
+    // Needs the token even though routes/media.js calls this route public:
+    // routes/store.js runs router.use(auth) while mounted at /api, before the
+    // media router, so every later /api route requires auth. Without the header
+    // this 401'd and the editor's media library was always empty.
     useEffect(() => {
+        if (!token) return;
         const getMedia = async () => {
             setLoading(true);
             try {
                 const res = await axios.get('/api/media/library', {
-                    params: { folder: selectedFolder !== 'all' ? selectedFolder : undefined }
+                    params: { folder: selectedFolder !== 'all' ? selectedFolder : undefined },
+                    headers: { Authorization: token }
                 });
                 setMediaLibrary(res.data.media);
                 setFolders(res.data.folders || []);
@@ -30,7 +36,7 @@ function MediaAPI(token) {
             }
         };
         getMedia();
-    }, [callback, selectedFolder]);
+    }, [callback, selectedFolder, token]);
 
     // Upload single file
     const uploadFile = async (file, folder = 'blog') => {
@@ -114,7 +120,8 @@ function MediaAPI(token) {
     const searchMedia = async (query) => {
         try {
             const res = await axios.get('/api/media/search', {
-                params: { query }
+                params: { query },
+                headers: { Authorization: token }
             });
             return res.data;
         } catch (error) {

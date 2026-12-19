@@ -218,12 +218,45 @@ describe('Upload Controller', () => {
         jest.clearAllMocks();
       }
     });
-    it('should skip error test - controller needs refactoring', async () => {
-      // NOTE: Error handling tests are skipped because the controller
-      // throws errors inside callbacks which escape the try-catch block.
-      // This is a controller design issue that should be fixed separately
-      // by converting callback-based patterns to promises.
-      expect(true).toBe(true);
+    it('responds 502 instead of throwing when Cloudinary rejects the upload', async () => {
+      // Regression: the controller used to `throw err` inside this callback,
+      // which escaped the try/catch and crashed the process in production.
+      req.files = {
+        file: {
+          name: 'photo.jpg',
+          size: 1024,
+          mimetype: 'image/jpeg',
+          tempFilePath: '/tmp/photo.jpg'
+        }
+      };
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const cloudinaryError = { message: 'Invalid cloud_name your-cloudinary-name', http_code: 401 };
+      let callbackThrew = false;
+
+      cloudinary.v2 = {
+        uploader: {
+          upload: jest.fn((path, options, callback) => {
+            try {
+              const ret = callback(cloudinaryError);
+              if (ret && typeof ret.catch === 'function') ret.catch(() => { callbackThrew = true; });
+            } catch (e) {
+              callbackThrew = true;
+            }
+          })
+        }
+      };
+
+      await uploadImage(req, res);
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(callbackThrew).toBe(false);
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({
+        msg: 'Image service error during upload: Invalid cloud_name your-cloudinary-name'
+      });
+      expect(fs.unlink).toHaveBeenCalledWith('/tmp/photo.jpg', expect.any(Function));
+      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('(401)'));
+      consoleError.mockRestore();
     });
   });
 
@@ -257,6 +290,35 @@ describe('Upload Controller', () => {
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith({ msg: 'No images Selected' });
 
+    });
+
+    it('responds 502 instead of throwing when Cloudinary rejects the delete', async () => {
+      req.body = { public_id: 'HoseaCodes/test-image' };
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+      let callbackThrew = false;
+
+      cloudinary.v2 = {
+        uploader: {
+          destroy: jest.fn((publicId, callback) => {
+            try {
+              const ret = callback({ message: 'Resource not found', http_code: 404 });
+              if (ret && typeof ret.catch === 'function') ret.catch(() => { callbackThrew = true; });
+            } catch (e) {
+              callbackThrew = true;
+            }
+          })
+        }
+      };
+
+      await destoryImage(req, res);
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(callbackThrew).toBe(false);
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({
+        msg: 'Image service error during delete: Resource not found'
+      });
+      consoleError.mockRestore();
     });
   });
 

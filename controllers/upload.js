@@ -7,9 +7,11 @@ const logger = new Logger('articles')
 
 dotenv.config();
 
+// Best-effort cleanup. Throwing here (as this used to) runs outside any request
+// handler and crashes the whole process over a stray temp file.
 const removeTmp = (path) => {
   fs.unlink(path, err => {
-      if (err) throw err;
+      if (err) console.error(`[upload] could not remove temp file ${path}: ${err.message}`);
   });
 }
 
@@ -44,6 +46,21 @@ async function getAllUploads(req, res) {
 
       return res.status(500).json({ msg: err.message })
   }
+}
+
+// Cloudinary reports failures as plain objects ({ message, http_code }) through
+// its callback. Throwing one there escapes every try/catch: it surfaced as an
+// UnhandledPromiseRejection that killed the Node process (and the Fly machine
+// rebooted) mid-request, so the browser only ever saw a dropped connection.
+// Answer the request instead, and log to stdout so `fly logs` shows the reason
+// (utils/logger.js writes only to a file that a restart wipes).
+function respondCloudinaryError(res, err, action) {
+  const message = err?.message || String(err);
+  const httpCode = err?.http_code;
+  console.error(`[upload] Cloudinary ${action} failed${httpCode ? ` (${httpCode})` : ''}: ${message}`);
+  logger.error(`Cloudinary ${action} error:`, err);
+  if (res.headersSent) return undefined;
+  return res.status(502).json({ msg: `Image service error during ${action}: ${message}` });
 }
 
 async function uploadImage(req, res) {
@@ -94,9 +111,8 @@ async function uploadImage(req, res) {
 
       cloudinary.v2.uploader.upload(file.tempFilePath, { folder }, async (err, result) => {
           if (err) {
-            logger.error('Cloudinary upload error:', err);
             removeTmp(file.tempFilePath);
-            throw err;
+            return respondCloudinaryError(res, err, 'upload');
           }
 
           logger.info('Upload successful:', { 
@@ -135,7 +151,7 @@ async function destoryImage(req, res) {
     res.clearCookie('cloudinary-cache');
 
      await cloudinary.v2.uploader.destroy(public_id, async (err, result) => {
-          if (err) throw err;
+          if (err) return respondCloudinaryError(res, err, 'delete');
 
           res.json({ msg: 'Deleted Image' })
       });

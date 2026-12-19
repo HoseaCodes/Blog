@@ -9,13 +9,27 @@ import {
 import marked from "marked";
 import DOMPurify from "dompurify";
 import slugify from "slugify";
-import { media, PHONE_MAX } from "./responsive";
+import { media } from "./responsive";
 
 const EditorContainer = styled.div`
   display: flex;
   flex-direction: column;
   height: 100%;
   background: rgba(15, 15, 35, 0.8);
+
+  /* Focus mode: the editor alone, full-screen, above the site nav and the
+     editor's own header and side panel. */
+  ${props => props.focus && `
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    height: 100vh;
+    height: 100dvh;
+    background: #0f0f23;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+    box-sizing: border-box;
+  `}
 `;
 
 const EditorToolbar = styled.div`
@@ -104,7 +118,7 @@ const EditorLayout = styled.div`
      panes instead of two ~190px columns. */
   ${media.phone} {
     grid-template-columns: minmax(0, 1fr);
-    overflow: visible;
+    overflow: ${props => props.focus ? 'auto' : 'visible'};
   }
 `;
 
@@ -397,13 +411,29 @@ const EditorCore = forwardRef(({
   setPreviewMode, 
   aiAPI, 
   mediaAPI,
-  onTextSelection 
+  onTextSelection,
+  // write | split | preview. Owned by EnterpriseCreateArticle so its header
+  // Preview button can drive it too.
+  viewMode,
+  setViewMode,
 }, ref) => {
-  // write, split, preview. Phones open in write: split is two ~190px columns.
-  const [viewMode, setViewMode] = useState(() =>
-    typeof window !== 'undefined' && window.innerWidth <= PHONE_MAX ? 'write' : 'split'
-  );
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Focus mode: Esc exits, and the page behind the fixed editor must not
+  // scroll (iOS otherwise scrolls the body under the overlay).
+  useEffect(() => {
+    if (!isFullscreen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isFullscreen]);
   const [selectedText, setSelectedText] = useState('');
   const [selectionRange, setSelectionRange] = useState({ start: 0, end: 0 });
   const [comments, setComments] = useState([]);
@@ -593,7 +623,7 @@ const EditorCore = forwardRef(({
   };
 
   return (
-    <EditorContainer>
+    <EditorContainer focus={isFullscreen}>
       <EditorToolbar>
         <ToolGroup>
           <ToolButton 
@@ -702,6 +732,9 @@ const EditorCore = forwardRef(({
         <ToolGroup>
           <ToolButton 
             onClick={() => setIsFullscreen(!isFullscreen)}
+            active={isFullscreen}
+            aria-pressed={isFullscreen}
+            title={isFullscreen ? 'Exit focus mode (Esc)' : 'Focus mode'}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
           >
@@ -711,7 +744,7 @@ const EditorCore = forwardRef(({
         </ToolGroup>
       </EditorToolbar>
 
-      <EditorLayout mode={viewMode}>
+      <EditorLayout mode={viewMode} focus={isFullscreen}>
         {(viewMode === 'write' || viewMode === 'split') && (
           <EditorPane>
             <EditorHeader>

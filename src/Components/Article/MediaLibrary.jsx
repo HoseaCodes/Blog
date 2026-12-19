@@ -7,6 +7,8 @@ import {
   FiPlay, FiPause, FiVolume2, FiMaximize2, FiCrop, FiZap
 } from "react-icons/fi";
 import { media } from "./responsive";
+import { useNotification } from "../../GlobalState";
+import { describeUploadError } from "./uploadError";
 
 const MediaContainer = styled.div`
   display: flex;
@@ -366,6 +368,7 @@ const cloudinaryResourceToMedia = (r) => {
 };
 
 function MediaLibrary({ article, updateArticle, mediaAPI }) {
+  const notify = useNotification();
   const [viewMode, setViewMode] = useState('grid');
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all');
@@ -438,7 +441,9 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
           )
         );
       } catch (error) {
-        console.error('Upload failed:', error);
+        const message = describeUploadError(error, file);
+        console.error('[upload-debug] MediaLibrary', message, error);
+        notify({ type: 'error', message });
         setUploadProgress(prev =>
           prev.map(item =>
             item.name === file.name

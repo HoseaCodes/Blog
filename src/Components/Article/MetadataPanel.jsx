@@ -8,6 +8,8 @@ import {
 } from "react-icons/fi";
 
 import { media } from "./responsive";
+import { useNotification } from "../../GlobalState";
+import { describeUploadError } from "./uploadError";
 const MetadataContainer = styled.div`
   padding: 1.5rem;
   background: rgba(15, 15, 35, 0.8);
@@ -219,6 +221,7 @@ const MetricLabel = styled.div`
 `;
 
 function MetadataPanel({ article, updateArticle, seoAPI, mediaAPI }) {
+  const notify = useNotification();
   const featuredImageInputRef = useRef();
   const [featuredImageUploading, setFeaturedImageUploading] = useState(false);
 
@@ -243,7 +246,9 @@ function MetadataPanel({ article, updateArticle, seoAPI, mediaAPI }) {
         }
       });
     } catch (err) {
-      console.error("Featured image upload failed:", err);
+      const message = describeUploadError(err, file);
+      console.error("[upload-debug] Featured image", message, err);
+      notify({ type: "error", message });
     } finally {
       setFeaturedImageUploading(false);
     }

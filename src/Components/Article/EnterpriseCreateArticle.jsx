@@ -21,7 +21,7 @@ import MetadataPanel from "./MetadataPanel";
 import PublishingWorkflow from "./PublishingWorkflow";
 import SEOAnalyzer from "./SEOAnalyzer";
 import VersionHistory from "./VersionHistory";
-import PerformanceInsights from "./PerformanceInsights";
+import ArticleAnalytics from "./ArticleAnalytics";
 import AdvancedBlocks from "./AdvancedBlocks";
 import PublishSuccess from "./PublishSuccess";
 import CollaborationPanel from "./CollaborationPanel";
@@ -372,7 +372,7 @@ function EnterpriseCreateArticle() {
   const editId = params.id;
 
   // Destructure APIs from GlobalState
-  const { aiAPI, mediaAPI, seoAPI, analyticsAPI, collaborationAPI, articlesAPI } = state;
+  const { aiAPI, mediaAPI, seoAPI, collaborationAPI, articlesAPI } = state;
   const [token] = state.token;
   const [mongoId, setMongoId] = useState(null);
   const [editLoading, setEditLoading] = useState(!!editId);
@@ -1039,10 +1039,10 @@ function EnterpriseCreateArticle() {
           token={token}
         />;
       case "analytics":
-        return <PerformanceInsights 
-          article={article} 
-          performanceScore={performanceScore}
-          analyticsAPI={analyticsAPI}
+        return <ArticleAnalytics
+          article={article}
+          mongoId={mongoId}
+          token={token}
         />;
       case "versions":
         return <VersionHistory 

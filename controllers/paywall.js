@@ -5,6 +5,7 @@ import ArticlePasses from "../models/articlePass.js";
 import ArticleUnlocks from "../models/articleUnlock.js";
 import Memberships from "../models/membership.js";
 import Subscribers from "../models/subscriber.js";
+import { recordEvent } from "../utils/analytics.js";
 import Logger from "../utils/logger.js";
 import { getStripe } from "../utils/stripe.js";
 import { sendVerifyEmail, sendReaderSignInEmail, safeNextPath } from "../utils/email.js";
@@ -90,6 +91,7 @@ export async function requestSubscriberAccess(req, res) {
       return res.status(400).json({ msg: "Please enter a valid email address." });
     }
     const next = safeNextPath(req.body?.next);
+    recordEvent(req, { articleId: req.body?.articleId, type: "signup_request" });
 
     const sub = await Subscribers.findOne({ email });
     if (sub?.verified) {
@@ -187,6 +189,7 @@ export async function createCheckout(req, res) {
         metadata: { kind: "article", articleId: String(article._id) },
       });
     }
+    recordEvent(req, { articleId: article._id, type: "checkout_start", plan });
     return res.json({ url: session.url });
   } catch (err) {
     logger.error(`checkout failed: ${err.message}`);
@@ -221,6 +224,7 @@ export async function recordCheckoutSession(session) {
       },
       { upsert: true }
     );
+    recordPurchase(session, kind);
     return { email, kind };
   }
 
@@ -240,9 +244,21 @@ export async function recordCheckoutSession(session) {
       },
       { upsert: true }
     );
+    recordPurchase(session, kind);
     return { email, kind };
   }
   return null;
+}
+
+// The webhook and the claim both land here; the session id keeps it to one row.
+function recordPurchase(session, kind) {
+  recordEvent(null, {
+    articleId: session.metadata?.articleId,
+    type: "purchase",
+    value: session.amount_total || 0,
+    plan: kind,
+    dedupeKey: `purchase:${session.id}`,
+  });
 }
 
 export async function claimCheckout(req, res) {

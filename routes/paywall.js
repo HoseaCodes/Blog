@@ -1,5 +1,6 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
+import { clientIp } from "../utils/analytics.js";
 import auth from "../utils/auth.js";
 import optionalAuth from "../utils/optionalAuth.js";
 import authAdmin from "../utils/authAdmin.js";
@@ -25,6 +26,8 @@ const emailLimiter = rateLimit({
   max: 10,
   standardHeaders: true,
   legacyHeaders: false,
+  // Behind Fly's proxy req.ip is the proxy; key on the real client.
+  keyGenerator: (req) => clientIp(req) || req.ip,
   message: { msg: "Too many requests. Try again later." },
 });
 

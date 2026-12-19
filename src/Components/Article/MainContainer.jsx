@@ -14,6 +14,7 @@ import { addVideoPosters } from '../../Utils/cloudinaryVideo';
 import TtsDebugPanel, { ttsDebugEnabled, ttsLog, traceUtterance } from './TtsDebugPanel';
 import Paywall from './Paywall';
 import PassBanner from './PassBanner';
+import { useReadDepth } from '../../Utils/articleAnalytics';
 
 // =============================================
 // MEDIUM DESIGN TOKENS
@@ -883,7 +884,9 @@ const MainContainer = ({
   preview = false,
   // Members articles: called when a pass link's countdown runs out, so the
   // page re-checks access with the server.
-  onPassExpired
+  onPassExpired,
+  // False for admins and previews, so they don't count as readers.
+  track = false
 }) => {
   const { _id, likes, title, subtitle, description, images, markdown, comments, commentCount } = detailArticle;
   const locked = !preview && detailArticle.locked === true;
@@ -891,6 +894,9 @@ const MainContainer = ({
   const globalState = useContext(GlobalState);
   const [token] = globalState.token;
   const history = useHistory();
+  const bodyRef = useRef(null);
+  // Locked articles report the paywall instead (see Paywall).
+  useReadDepth(bodyRef, _id, track && !preview && !locked);
 
   // Audio states
   const [audioPlaying, setAudioPlaying] = useState(false);
@@ -1273,13 +1279,13 @@ const MainContainer = ({
                 </BlogContent>
                 )
               }
-              <PreviewFade $on={locked}>
+              <PreviewFade $on={locked} ref={bodyRef}>
                 <BlogContent
                   dangerouslySetInnerHTML={{ __html: addVideoPosters(marked(markdown || '')) }}
                 />
               </PreviewFade>
 
-              {locked && <Paywall article={detailArticle} defaultEmail={user?.email || ''} />}
+              {locked && <Paywall article={detailArticle} defaultEmail={user?.email || ''} track={track} />}
 
               <StickyFooter>
                 <StickyContent>

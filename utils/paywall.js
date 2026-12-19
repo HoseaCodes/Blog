@@ -4,6 +4,7 @@ import ArticleUnlocks from "../models/articleUnlock.js";
 import Memberships from "../models/membership.js";
 import Subscribers from "../models/subscriber.js";
 import Logger from "./logger.js";
+import { recordEvent } from "./analytics.js";
 
 const logger = new Logger("paywall");
 
@@ -211,6 +212,7 @@ export async function resolveAccess(article, req) {
         { _id: pass._id },
         { $inc: { opens: 1 }, $set: { lastOpenedAt: new Date() } }
       ).catch((e) => logger.error(`pass open count failed: ${e.message}`));
+      recordEvent(req, { articleId: article._id, type: "pass_open" });
       return { full: true, via: "pass", passExpiresAt: pass.expiresAt };
     }
   }

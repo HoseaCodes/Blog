@@ -972,6 +972,7 @@ function EnterpriseCreateArticle() {
           article={article}
           updateArticle={updateArticle}
           mediaAPI={mediaAPI}
+          onInserted={() => setActiveTab("editor")}
         />;
       case "metadata":
         return <MetadataPanel

@@ -3,8 +3,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import styled from "styled-components";
 import { 
   FiUpload, FiImage, FiVideo, FiFile, FiTrash2, FiEdit3,
-  FiDownload, FiCopy, FiSearch, FiFilter, FiGrid, FiList,
-  FiPlay, FiPause, FiVolume2, FiMaximize2, FiCrop, FiZap
+  FiDownload, FiSearch, FiFilter, FiGrid, FiList,
+  FiPlay, FiPause, FiVolume2, FiMaximize2, FiCrop, FiZap, FiPlus, FiLink
 } from "react-icons/fi";
 import { media } from "./responsive";
 import { useNotification } from "../../GlobalState";
@@ -387,7 +387,38 @@ const cloudinaryResourceToMedia = (r) => {
   };
 };
 
-function MediaLibrary({ article, updateArticle, mediaAPI }) {
+// The snippet that goes into the article body for a library item.
+const mediaMarkdown = (media) => {
+  if (media.type === 'image') return `![${media.alt || media.name}](${media.url})`;
+  if (media.type === 'video') {
+    // Ask Cloudinary for an MP4 rendition: iPhone uploads are .mov, which
+    // only Safari plays. playsinline keeps iOS from forcing fullscreen.
+    const mp4Url = media.url.replace(/\.(mov|webm|m4v)$/i, '.mp4');
+    return `<video controls playsinline preload="metadata" style="max-width:100%">\n  <source src="${mp4Url}" type="video/mp4">\n  Your browser does not support the video tag.\n</video>`;
+  }
+  return `[${media.name}](${media.url})`;
+};
+
+// navigator.clipboard needs a secure context and a user gesture; older iOS
+// Safari lacks it, so fall back to a selected off-screen textarea.
+const copyText = async (text) => {
+  if (navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (_) { /* fall through */ }
+  }
+  const el = document.createElement('textarea');
+  el.value = text;
+  el.setAttribute('readonly', '');
+  el.style.cssText = 'position:fixed;top:0;left:-9999px;font-size:16px';
+  document.body.appendChild(el);
+  el.select();
+  el.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+  document.body.removeChild(el);
+  return ok;
+};
+
+function MediaLibrary({ article, updateArticle, mediaAPI, onInserted }) {
   const notify = useNotification();
   const [viewMode, setViewMode] = useState('grid');
   const [searchTerm, setSearchTerm] = useState('');
@@ -494,21 +525,19 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
   });
 
   const insertMedia = (media) => {
-    let markdown;
-    if (media.type === 'image') {
-      markdown = `![${media.alt || media.name}](${media.url})`;
-    } else if (media.type === 'video') {
-      // Ask Cloudinary for an MP4 rendition: iPhone uploads are .mov, which
-      // only Safari plays. playsinline keeps iOS from forcing fullscreen.
-      const mp4Url = media.url.replace(/\.(mov|webm|m4v)$/i, '.mp4');
-      markdown = `\n\n<video controls playsinline preload="metadata" style="max-width:100%">\n  <source src="${mp4Url}" type="video/mp4">\n  Your browser does not support the video tag.\n</video>\n\n`;
-    } else {
-      markdown = `[${media.name}](${media.url})`;
-    }
-    
-    updateArticle({
-      content: (article.content || '') + '\n' + markdown
-    });
+    const content = article.content || '';
+    const separator = content && !content.endsWith('\n\n') ? (content.endsWith('\n') ? '\n' : '\n\n') : '';
+    updateArticle({ content: `${content}${separator}${mediaMarkdown(media)}\n` });
+    setSelectedMedia(null);
+    notify({ type: 'success', message: `Added "${media.name}" to the end of your article.` });
+    onInserted?.();
+  };
+
+  const copyMediaLink = async (media) => {
+    const ok = await copyText(mediaMarkdown(media));
+    notify(ok
+      ? { type: 'success', message: 'Copied. Paste it anywhere in your article.' }
+      : { type: 'error', message: 'Could not copy. Use Insert instead.' });
   };
 
   const deleteMedia = async (item) => {
@@ -716,6 +745,7 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
                   <MediaActions>
                     <ActionBtn
                       aria-label="Insert into article"
+                      title="Insert into article"
                       onClick={(e) => {
                         e.stopPropagation();
                         insertMedia(media);
@@ -723,7 +753,19 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.9 }}
                     >
-                      <FiCopy size={12} />
+                      <FiPlus size={14} />
+                    </ActionBtn>
+                    <ActionBtn
+                      aria-label="Copy markdown"
+                      title="Copy markdown"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        copyMediaLink(media);
+                      }}
+                      whileHover={{ scale: 1.1 }}
+                      whileTap={{ scale: 0.9 }}
+                    >
+                      <FiLink size={12} />
                     </ActionBtn>
                     <ActionBtn
                       aria-label="Delete"
@@ -785,10 +827,13 @@ function MediaLibrary({ article, updateArticle, mediaAPI }) {
                 <h3 style={{ margin: 0 }}>{selectedMedia.name}</h3>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <ToolButton onClick={() => insertMedia(selectedMedia)}>
-                    <FiCopy size={16} />
+                    <FiPlus size={16} />
                     Insert
                   </ToolButton>
-                  <ToolButton onClick={() => setSelectedMedia(null)}>
+                  <ToolButton aria-label="Copy markdown" onClick={() => copyMediaLink(selectedMedia)}>
+                    <FiLink size={16} />
+                  </ToolButton>
+                  <ToolButton aria-label="Close preview" onClick={() => setSelectedMedia(null)}>
                     ×
                   </ToolButton>
                 </div>

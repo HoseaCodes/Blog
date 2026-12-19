@@ -10,6 +10,7 @@ import marked from "marked";
 import DOMPurify from "dompurify";
 import slugify from "slugify";
 import { media } from "./responsive";
+import { addVideoPosters } from "../../Utils/cloudinaryVideo";
 
 const EditorContainer = styled.div`
   display: flex;
@@ -561,7 +562,7 @@ const EditorCore = forwardRef(({
   };
 
   const getCleanHTML = useCallback(() => {
-    const html = marked(article.content || '');
+    const html = addVideoPosters(marked(article.content || ''));
     return DOMPurify.sanitize(html);
   }, [article.content]);
 

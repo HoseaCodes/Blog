@@ -9,6 +9,7 @@ import {
 import { media } from "./responsive";
 import { useNotification } from "../../GlobalState";
 import { describeUploadError } from "./uploadError";
+import { videoPosterUrl } from "../../Utils/cloudinaryVideo";
 
 // Must match controllers/upload.js. Checked before uploading so a phone doesn't
 // send 100+ MB only to have the server reject it.
@@ -204,6 +205,23 @@ const MediaImage = styled.img`
   object-fit: cover;
 `;
 
+const VideoBadge = styled.div`
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 3px;
+  pointer-events: none;
+`;
+
 const MediaInfo = styled.div`
   padding: 1rem;
 `;
@@ -394,7 +412,8 @@ const mediaMarkdown = (media) => {
     // Ask Cloudinary for an MP4 rendition: iPhone uploads are .mov, which
     // only Safari plays. playsinline keeps iOS from forcing fullscreen.
     const mp4Url = media.url.replace(/\.(mov|webm|m4v)$/i, '.mp4');
-    return `<video controls playsinline preload="metadata" style="max-width:100%">\n  <source src="${mp4Url}" type="video/mp4">\n  Your browser does not support the video tag.\n</video>`;
+    const poster = videoPosterUrl(media.url);
+    return `<video controls playsinline preload="metadata"${poster ? ` poster="${poster}"` : ''} style="max-width:100%">\n  <source src="${mp4Url}" type="video/mp4">\n  Your browser does not support the video tag.\n</video>`;
   }
   return `[${media.name}](${media.url})`;
 };
@@ -736,6 +755,11 @@ function MediaLibrary({ article, updateArticle, mediaAPI, onInserted }) {
                         e.target.nextSibling.style.display = 'flex';
                       }}
                     />
+                  ) : media.type === 'video' && videoPosterUrl(media.url, 480) ? (
+                    <>
+                      <MediaImage src={videoPosterUrl(media.url, 480)} alt={media.name} loading="lazy" />
+                      <VideoBadge aria-hidden="true"><FiPlay size={18} /></VideoBadge>
+                    </>
                   ) : (
                     <div style={{ color: 'white', opacity: 0.8 }}>
                       {renderMediaIcon(media.type)}
@@ -849,6 +873,9 @@ function MediaLibrary({ article, updateArticle, mediaAPI, onInserted }) {
                 ) : selectedMedia.type === 'video' ? (
                   <video
                     controls
+                    playsInline
+                    preload="metadata"
+                    poster={videoPosterUrl(selectedMedia.url) || undefined}
                     style={{ maxWidth: '100%', maxHeight: '500px', borderRadius: '8px' }}
                   >
                     <source src={selectedMedia.url} type="video/mp4" />

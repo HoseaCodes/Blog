@@ -12,6 +12,7 @@ import { TiSocialLinkedinCircular } from 'react-icons/ti';
 import { MdBookmarkBorder } from 'react-icons/md';
 import marked from 'marked';
 import { addVideoPosters } from '../../Utils/cloudinaryVideo';
+import TtsDebugPanel, { ttsDebugEnabled, ttsLog, traceUtterance } from './TtsDebugPanel';
 
 // =============================================
 // MEDIUM DESIGN TOKENS
@@ -932,6 +933,7 @@ const MainContainer = ({
       setAudioPaused(false);
     };
     fallbackUtteranceRef.current = u;
+    traceUtterance(u, 'Listen/browser');
     synth.speak(u);
     setAudioPlaying(true);
     setAudioPaused(false);
@@ -940,12 +942,14 @@ const MainContainer = ({
   const playOpenAIVoice = async () => {
     setAudioLoading(true);
     setAudioError('');
+    ttsLog('Listen/premium: POST /api/tts/synthesize');
     try {
       const res = await axios.post(
         '/api/tts/synthesize',
         { text: markdown || '' },
         { headers: { Authorization: token }, responseType: 'blob' }
       );
+      ttsLog(`Listen/premium: got ${res.data?.size} bytes ${res.data?.type}`);
       const url = URL.createObjectURL(res.data);
       audioUrlRef.current = url;
       const audio = new Audio(url);
@@ -954,12 +958,16 @@ const MainContainer = ({
         setAudioPlaying(false);
         setAudioPaused(false);
       };
-      await audio.play();
+      await audio.play().then(
+        () => ttsLog('Listen/premium: audio.play() resolved'),
+        (e) => { ttsLog(`Listen/premium: audio.play() rejected ${e.name}: ${e.message}`); throw e; }
+      );
       setAudioPlaying(true);
       setAudioPaused(false);
     } catch (err) {
       // Surface what went wrong with OpenAI, then fall back to the free
       // browser voice so the user still gets audio playback.
+      ttsLog(`Listen/premium: failed status=${err.response?.status ?? 'n/a'} ${err.name || ''} ${err.message || ''}`);
       let msg = 'Using browser voice (premium unavailable).';
       if (err.response?.status === 429) {
         msg = 'Daily premium listen reached — using browser voice.';
@@ -997,6 +1005,7 @@ const MainContainer = ({
       return;
     }
     // Fresh play
+    ttsLog(`Listen tapped: isLoggedIn=${!!isLoggedIn} -> ${isLoggedIn ? 'premium then browser fallback' : 'browser voice'}`);
     if (isLoggedIn) {
       playOpenAIVoice();
     } else {
@@ -1197,6 +1206,7 @@ const MainContainer = ({
                   </span>
                 )}
               </AudioControls>
+              {ttsDebugEnabled() && <TtsDebugPanel articleText={markdown || ''} />}
             </AuthorInfo>
           </AuthorSection>
 

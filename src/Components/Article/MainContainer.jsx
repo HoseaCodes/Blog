@@ -11,6 +11,7 @@ import { RiShareCircleFill } from 'react-icons/ri';
 import { TiSocialLinkedinCircular } from 'react-icons/ti';
 import { MdBookmarkBorder } from 'react-icons/md';
 import marked from 'marked';
+import { addVideoPosters } from '../../Utils/cloudinaryVideo';
 
 // =============================================
 // MEDIUM DESIGN TOKENS
@@ -1220,7 +1221,7 @@ const MainContainer = ({
                 )
               }
               <BlogContent 
-                dangerouslySetInnerHTML={{ __html: marked(markdown || '') }}
+                dangerouslySetInnerHTML={{ __html: addVideoPosters(marked(markdown || '')) }}
               />
 
               <StickyFooter>

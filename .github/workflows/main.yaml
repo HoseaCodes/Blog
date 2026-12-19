@@ -112,3 +112,7 @@ jobs:
         run: npm run build
         env:
           SKIP_PREFLIGHT_CHECK: "true"
+          # The CRA build peaks right at Node's ~2GB default heap; one run on
+          # 6812ad5 died with "JavaScript heap out of memory" and passed on
+          # re-run. The runner has 16GB, so give webpack headroom.
+          NODE_OPTIONS: "--max-old-space-size=4096"

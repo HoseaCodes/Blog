@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import axios from 'axios';
+import { trackArticleEvent } from '../../Utils/articleAnalytics';
 import { FiLock, FiMail, FiCheck } from 'react-icons/fi';
 
 // Shown under the free preview of a members article. The server only sent
@@ -240,7 +241,8 @@ const PASS_COPY = {
   invalid: "The pass link you opened isn't valid for this article.",
 };
 
-const Paywall = ({ article, defaultEmail = '' }) => {
+const Paywall = ({ article, defaultEmail = '', track = false }) => {
+  const sectionRef = useRef(null);
   const [config, setConfig] = useState({ payments: false, membership: null });
   const [plan, setPlan] = useState('subscriber');
   const [email, setEmail] = useState(defaultEmail);
@@ -261,6 +263,20 @@ const Paywall = ({ article, defaultEmail = '' }) => {
   useEffect(() => {
     if (defaultEmail) setEmail(defaultEmail);
   }, [defaultEmail]);
+
+  // Count the paywall once it's actually on screen.
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!track || !el || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        trackArticleEvent(article._id, 'paywall_view');
+        io.disconnect();
+      }
+    }, { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [track, article._id]);
 
   const canBuy = !!config.payments && article.price > 0;
   const membership = config.payments ? config.membership : null;
@@ -283,7 +299,7 @@ const Paywall = ({ article, defaultEmail = '' }) => {
     setState('working');
     setMessage('');
     try {
-      const res = await axios.post('/api/paywall/subscriber-access', { email, next });
+      const res = await axios.post('/api/paywall/subscriber-access', { email, next, articleId: article._id });
       setState('sent');
       setMessage(res.data?.msg || 'Check your inbox for a link to keep reading.');
     } catch (err) {
@@ -308,7 +324,7 @@ const Paywall = ({ article, defaultEmail = '' }) => {
   const sections = Array.isArray(article.lockedSections) ? article.lockedSections : [];
 
   return (
-    <Wrap className="paywalled" aria-labelledby="paywall-heading">
+    <Wrap ref={sectionRef} className="paywalled" aria-labelledby="paywall-heading">
       <Eyebrow>{PASS_COPY[article.passStatus] ? 'Pass ended' : "You've read the free preview"}</Eyebrow>
       <Heading id="paywall-heading">Keep reading</Heading>
       <Lead>

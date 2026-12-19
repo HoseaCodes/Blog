@@ -5,6 +5,7 @@ import styled from 'styled-components';
 import { GlobalState } from '../../../GlobalState';
 import moment from 'moment-timezone';
 import axios from 'axios';
+import { trackArticleView } from '../../../Utils/articleAnalytics';
 import SideBar from '../../../Components/NavBar/SideBar';
 import MainContainer from '../../../Components/Article/MainContainer';
 import RightColumn from '../../../Components/Article/RightColumn';
@@ -98,6 +99,7 @@ const ArticleItem = () => {
   const state = useContext(GlobalState);
   const [isLoggedIn] = state.userAPI.isLoggedIn;
   const [isAdmin] = state.userAPI.isAdmin;
+  const [authLoading] = state.userAPI.loading;
   const [user] = state.userAPI.user;
   const [articles] = state.articlesAPI.articles;
   const [callback, setCallback] = state.articlesAPI.callback;
@@ -230,6 +232,18 @@ const ArticleItem = () => {
     };
   }, [params.id, articles, token, reloadKey, sessionPass]);
 
+  // Reader analytics. Wait for the sign-in check so the owner's own visits
+  // aren't counted; a device that has signed in as admin is skipped too.
+  const viewedId = detailArticle._id;
+  const isOwnerDevice = (() => {
+    try { return localStorage.getItem('isAdmin') === 'true'; } catch { return false; }
+  })();
+  const track = !authLoading && !isAdmin && !isOwnerDevice &&
+    !!viewedId && !detailArticle.draft && !detailArticle.archived;
+  useEffect(() => {
+    if (track) trackArticleView(viewedId);
+  }, [track, viewedId]);
+
   if (!detailArticle._id) return null;
   if (detailArticle.draft || detailArticle.archived) return null;
 
@@ -334,6 +348,7 @@ const ArticleItem = () => {
           deleteArticle={deleteArticle}
           handleCheck={handleCheck}
           onPassExpired={handlePassExpired}
+          track={track}
         />
 
         {/* Right Sidebar */}

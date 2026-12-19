@@ -22,6 +22,7 @@ import blogRouter from "./routes/blog.js";
 import mediaRouter from "./routes/media.js";
 import collaborationRouter from "./routes/collaboration.js";
 import analyticsRouter from "./routes/analytics.js";
+import analyticsEventsRouter from "./routes/analyticsEvents.js";
 import seoRouter from "./routes/seo.js";
 import aiRouter from "./routes/ai.js";
 import aiArtRouter from "./routes/aiArt.js";
@@ -139,6 +140,8 @@ app.use('/api/subscribers', subscriberRouter);
 // Paywall: public reader endpoints, so it also mounts before the auth
 // catch-alls below.
 app.use('/api', paywallRouter);
+// Public analytics events (views, read depth): same ordering rule.
+app.use('/api', analyticsEventsRouter);
 // Mount store BEFORE the routers below — they use a no-path
 // `router.use(auth)` catch-all that would otherwise intercept the
 // public /api/store/items handler (used by /shop/redeem).

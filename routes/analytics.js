@@ -2,29 +2,27 @@ import express from 'express';
 import {
   getArticleStats,
   getPerformanceMetrics,
-  trackView,
-  trackEngagement,
   getTopArticles,
   getReaderDemographics,
   getTrafficSources,
   getEngagementMetrics,
   getConversionMetrics,
   getRealTimeStats,
-  exportAnalytics
+  exportAnalytics,
+  getOverview
 } from '../controllers/analytics.js';
 import auth from '../utils/auth.js';
+import authAdmin from '../utils/authAdmin.js';
 
 const router = express.Router();
 
-// Public routes
-router.route('/analytics/view')
-  .post(trackView);
-
-router.route('/analytics/engagement')
-  .post(trackEngagement);
+// Public reader events live in routes/analyticsEvents.js.
 
 // Protected routes
 router.use(auth);
+
+// The editor's Analytics tab.
+router.get('/analytics/overview', authAdmin, getOverview);
 
 router.route('/analytics/article/:id')
   .get(getArticleStats);

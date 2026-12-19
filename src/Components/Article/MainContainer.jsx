@@ -860,7 +860,10 @@ const MainContainer = ({
   isAdmin,
   isLoggedIn,
   deleteArticle,
-  handleCheck
+  handleCheck,
+  // Live preview of an unsaved draft: there is no article on the server yet,
+  // so like, save, subscribe and admin actions must not fire.
+  preview = false
 }) => {
   const { _id, likes, title, subtitle, description, images, markdown, comments, commentCount } = detailArticle;
   const globalState = useContext(GlobalState);
@@ -1043,7 +1046,7 @@ const MainContainer = ({
   };
 
   const handleLikeClick = async () => {
-    if (likePending) return;
+    if (likePending || preview) return;
     if (!token) {
       history.push('/login');
       return;
@@ -1070,7 +1073,7 @@ const MainContainer = ({
   };
 
   const handleSaveClick = async () => {
-    if (savePending) return;
+    if (savePending || preview) return;
     if (!token) {
       history.push('/login');
       return;
@@ -1093,7 +1096,7 @@ const MainContainer = ({
 
   const handleNewsletterSubmit = async (e) => {
     e.preventDefault();
-    if (newsletterStatus === 'submitting') return;
+    if (newsletterStatus === 'submitting' || preview) return;
     setNewsletterStatus('submitting');
     setNewsletterMessage('');
     try {
@@ -1313,7 +1316,7 @@ const MainContainer = ({
               </BlogNewsletter>
             </BlogPost>
 
-            {isAdmin && isLoggedIn && (
+            {isAdmin && isLoggedIn && !preview && (
               <AdminControls>
                 <input
                   type="checkbox"

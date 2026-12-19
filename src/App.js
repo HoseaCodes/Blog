@@ -8,6 +8,7 @@ import Error from "./Pages/Error/Error";
 import Shop from "./Pages/Shop/Shop";
 import { BrowserRouter, Switch, Route, useLocation } from "react-router-dom";
 import CreateArticle from "./Pages/Articles/CreateArticle";
+import LivePreview from "./Pages/Articles/LivePreview";
 import { DataProvider } from "./GlobalState";
 import { GameScoreProvider } from "./Context/GameScoreContext";
 import ArticleItem from "./Pages/Articles/Article/Article";
@@ -105,6 +106,12 @@ const App = () => {
                   path="/admin/blog/edit/:id"
                   exact={true}
                   element={CreateArticle}
+                />
+                <PrivateRoute
+                  type={"admin"}
+                  path="/admin/blog/preview"
+                  exact={true}
+                  element={LivePreview}
                 />
                 {/* Blog */}
                 {/* Authentication */}

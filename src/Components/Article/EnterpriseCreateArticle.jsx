@@ -7,7 +7,7 @@ import {
   FiEdit3, FiEye, FiSave, FiClock, FiSettings, FiUsers, FiTrendingUp,
   FiImage, FiCode, FiBookOpen, FiZap, FiRefreshCw, FiTarget, FiGlobe,
   FiShield, FiBarChart2, FiCpu, FiStar, FiLayout, FiSearch,
-  FiMessageSquare, FiCalendar, FiTag, FiLink, FiShare2, FiUpload
+  FiMessageSquare, FiCalendar, FiTag, FiLink, FiShare2, FiUpload, FiExternalLink
 } from "react-icons/fi";
 import { v4 as uuidv4 } from "uuid";
 import moment from "moment";
@@ -26,6 +26,7 @@ import PublishSuccess from "./PublishSuccess";
 import CollaborationPanel from "./CollaborationPanel";
 import useWindowSize from "../../Utils/useWindowSize";
 import { media, isCompactWidth, isPhoneWidth, PHONE_MAX } from "./responsive";
+import { publishDraft, LIVE_PREVIEW_PATH, LIVE_PREVIEW_WINDOW } from "./livePreview";
 
 const EnterpriseContainer = styled.div`
   min-height: 100vh;
@@ -453,6 +454,18 @@ function EnterpriseCreateArticle() {
       setActiveTab("editor");
       setViewMode("preview");
     }
+  };
+  // Live preview tab: send the draft as it changes (debounced so fast typing
+  // doesn't serialize the whole article on every keystroke).
+  useEffect(() => {
+    const t = setTimeout(() => publishDraft(article), 250);
+    return () => clearTimeout(t);
+  }, [article]);
+  const openLivePreview = () => {
+    publishDraft(article);
+    // Named window: tapping again focuses the same tab instead of opening more.
+    const win = window.open(LIVE_PREVIEW_PATH, LIVE_PREVIEW_WINDOW);
+    win?.focus?.();
   };
   const [aiAssistantOpen, setAiAssistantOpen] = useState(false);
   const [selectedText, setSelectedText] = useState("");
@@ -1090,6 +1103,17 @@ function EnterpriseCreateArticle() {
           >
             {isPreviewing ? <FiEdit3 /> : <FiEye />}
             <span className="qa-label">{isPreviewing ? "Edit" : "Preview"}</span>
+          </QuickAction>
+
+          <QuickAction
+            onClick={openLivePreview}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            aria-label="Live preview in new tab"
+            title="Open the full article page in a new tab; it updates as you type"
+          >
+            <FiExternalLink />
+            <span className="qa-label">Live Preview</span>
           </QuickAction>
 
           <QuickAction

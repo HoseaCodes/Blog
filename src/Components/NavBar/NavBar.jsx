@@ -325,7 +325,8 @@ const NavBar = () => {
 
   // Hide on the blog reader — but NOT on /admin/blog/* admin routes.
   // Match `/blog/:id` exactly (one path segment after /blog/).
-  const isBlogReader = /^\/blog\/[^/]+/.test(currentPath);
+  // The editor's live preview tab mimics the reader, so hide there too.
+  const isBlogReader = /^\/blog\/[^/]+/.test(currentPath) || currentPath === '/admin/blog/preview';
   if (isBlogReader) {
     return null;
   }

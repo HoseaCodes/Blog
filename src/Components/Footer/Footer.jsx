@@ -313,7 +313,8 @@ const Footer = () => {
   const currentPath = location.pathname;
 
   // Hide on the blog reader — but NOT on /admin/blog/* admin routes.
-  const isBlogReader = /^\/blog\/[^/]+/.test(currentPath);
+  // The editor's live preview tab mimics the reader, so hide there too.
+  const isBlogReader = /^\/blog\/[^/]+/.test(currentPath) || currentPath === '/admin/blog/preview';
   if (isBlogReader) {
     return null;
   }

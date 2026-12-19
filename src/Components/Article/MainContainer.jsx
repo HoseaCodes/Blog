@@ -847,6 +847,10 @@ const AdminControls = styled.div`
   }
 `;
 
+// A 44-byte WAV with no samples: played inside the Listen tap to unlock the
+// <audio> element so Safari lets it play the premium MP3 that arrives later.
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
+
 // =============================================
 // MAIN COMPONENT
 // =============================================
@@ -879,6 +883,7 @@ const MainContainer = ({
   const audioRef = useRef(null);          // <audio> element for OpenAI MP3 playback
   const audioUrlRef = useRef(null);       // blob URL for cleanup
   const fallbackUtteranceRef = useRef(null); // Web Speech utterance for anonymous users
+  const primedAudioRef = useRef(null);    // <audio> unlocked inside the Listen tap
   const [postLikes, setPostLikes] = useState(likes || 0);
   const [hasLiked, setHasLiked] = useState(!!detailArticle.liked);
   const [hasSaved, setHasSaved] = useState(!!detailArticle.saved);
@@ -928,6 +933,9 @@ const MainContainer = ({
     }
     const u = new SpeechSynthesisUtterance(markdown || '');
     u.rate = 0.95;
+    // Posts are English; without this Safari uses the device default voice,
+    // which can be another language (e.g. Arabic "Majed" on a Mac).
+    u.lang = 'en-US';
     u.onend = () => {
       setAudioPlaying(false);
       setAudioPaused(false);
@@ -952,7 +960,11 @@ const MainContainer = ({
       ttsLog(`Listen/premium: got ${res.data?.size} bytes ${res.data?.type}`);
       const url = URL.createObjectURL(res.data);
       audioUrlRef.current = url;
-      const audio = new Audio(url);
+      // Reuse the element unlocked during the tap; a fresh one would be
+      // refused by Safari this long after the gesture.
+      const audio = primedAudioRef.current || new Audio();
+      primedAudioRef.current = null;
+      audio.src = url;
       audioRef.current = audio;
       audio.onended = () => {
         setAudioPlaying(false);
@@ -1007,6 +1019,17 @@ const MainContainer = ({
     // Fresh play
     ttsLog(`Listen tapped: isLoggedIn=${!!isLoggedIn} -> ${isLoggedIn ? 'premium then browser fallback' : 'browser voice'}`);
     if (isLoggedIn) {
+      // Safari only starts speech or audio during a tap, and silently drops
+      // what starts later. The premium request takes ~2s, so whichever voice
+      // ends up playing would start too late. Unlock both now, in the tap:
+      // after one gesture-started speak() / play(), later ones are allowed.
+      const primed = new Audio(SILENT_WAV);
+      primed.play().catch(() => {});
+      primedAudioRef.current = primed;
+      if (window.speechSynthesis) {
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(' '));
+      }
+      ttsLog('Listen: unlocked audio + speech inside the tap');
       playOpenAIVoice();
     } else {
       playWebSpeechFallback();

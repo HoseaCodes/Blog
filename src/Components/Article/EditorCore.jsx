@@ -9,6 +9,7 @@ import {
 import marked from "marked";
 import DOMPurify from "dompurify";
 import slugify from "slugify";
+import { media, PHONE_MAX } from "./responsive";
 
 const EditorContainer = styled.div`
   display: flex;
@@ -25,12 +26,36 @@ const EditorToolbar = styled.div`
   background: rgba(0, 0, 0, 0.3);
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   gap: 1rem;
+
+  ${media.compact} {
+    padding: 0.625rem 1rem;
+    gap: 0.75rem;
+  }
+
+  /* Phones: one swipeable row rather than wrapping into three. */
+  ${media.phone} {
+    justify-content: flex-start;
+    padding: 0.5rem 0.75rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Split view and device-frame previews don't make sense on a phone. */
+    .desktop-only {
+      display: none;
+    }
+  }
 `;
 
 const ToolGroup = styled.div`
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  flex-shrink: 0;
 `;
 
 const ToolButton = styled(motion.button)`
@@ -45,12 +70,23 @@ const ToolButton = styled(motion.button)`
   gap: 0.25rem;
   font-size: 0.875rem;
   font-weight: 500;
+  white-space: nowrap;
   transition: all 0.3s ease;
+  touch-action: manipulation;
 
-  &:hover {
-    background: rgba(102, 126, 234, 0.2);
-    border-color: #5bb39e;
-    color: #5bb39e;
+  ${media.hover} {
+    &:hover {
+      background: rgba(102, 126, 234, 0.2);
+      border-color: #5bb39e;
+      color: #5bb39e;
+    }
+  }
+
+  ${media.phone} {
+    min-height: 40px;
+    min-width: 40px;
+    justify-content: center;
+    padding: 0.5rem 0.75rem;
   }
 `;
 
@@ -59,10 +95,17 @@ const EditorLayout = styled.div`
   grid-template-columns: ${props => {
     if (props.mode === 'write') return '1fr';
     if (props.mode === 'preview') return '0 1fr';
-    return '1fr 1fr';
+    return 'minmax(0, 1fr) minmax(0, 1fr)';
   }};
   flex: 1;
   overflow: hidden;
+
+  /* Phones: if split view is active (window resized, rotated), stack the
+     panes instead of two ~190px columns. */
+  ${media.phone} {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
 `;
 
 const EditorPane = styled.div`
@@ -70,6 +113,12 @@ const EditorPane = styled.div`
   flex-direction: column;
   border-right: 1px solid rgba(255, 255, 255, 0.1);
   position: relative;
+  min-width: 0;
+
+  ${media.phone} {
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
 `;
 
 const PreviewPane = styled.div`
@@ -85,6 +134,10 @@ const EditorHeader = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
+
+  ${media.phone} {
+    padding: 0.75rem 1rem;
+  }
 `;
 
 const TitleInput = styled.input`
@@ -95,6 +148,10 @@ const TitleInput = styled.input`
   font-weight: 700;
   width: 100%;
   margin-bottom: 0.5rem;
+
+  ${media.phone} {
+    font-size: 1.25rem !important;
+  }
   
   &::placeholder {
     color: rgba(255, 255, 255, 0.5);
@@ -133,6 +190,17 @@ const MarkdownEditor = styled.textarea`
   line-height: 1.6;
   padding: 1.5rem;
   resize: none;
+
+  /* On compact screens the page scrolls rather than the pane, so the
+     textarea needs a real height of its own or it collapses to a few lines. */
+  ${media.compact} {
+    min-height: 60vh;
+    min-height: 60dvh;
+  }
+
+  ${media.phone} {
+    padding: 1rem;
+  }
   
   &:focus {
     outline: none;
@@ -151,6 +219,11 @@ const PreviewContent = styled.div`
   font-size: ${props => props.previewMode === 'mobile' ? '0.875rem' : '1rem'};
   line-height: 1.7;
   color: #ffffff;
+  overflow-wrap: anywhere;
+
+  ${media.phone} {
+    padding: 1rem;
+  }
 
   h1, h2, h3, h4, h5, h6 {
     color: #5bb39e;
@@ -223,6 +296,12 @@ const PreviewContent = styled.div`
     width: 100%;
     border-collapse: collapse;
     margin: 1rem 0;
+
+    /* Wide tables scroll sideways instead of widening the page. */
+    ${media.phone} {
+      display: block;
+      overflow-x: auto;
+    }
   }
 
   th, td {
@@ -271,6 +350,7 @@ const VoiceRecordButton = styled(motion.button)`
   border-radius: 50%;
   width: 40px;
   height: 40px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -319,7 +399,10 @@ const EditorCore = forwardRef(({
   mediaAPI,
   onTextSelection 
 }, ref) => {
-  const [viewMode, setViewMode] = useState('split'); // write, split, preview
+  // write, split, preview. Phones open in write: split is two ~190px columns.
+  const [viewMode, setViewMode] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth <= PHONE_MAX ? 'write' : 'split'
+  );
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [selectedText, setSelectedText] = useState('');
   const [selectionRange, setSelectionRange] = useState({ start: 0, end: 0 });
@@ -523,6 +606,7 @@ const EditorCore = forwardRef(({
             Write
           </ToolButton>
           <ToolButton 
+            className="desktop-only"
             active={viewMode === 'split'}
             onClick={() => setViewMode('split')}
             whileHover={{ scale: 1.02 }}
@@ -542,8 +626,9 @@ const EditorCore = forwardRef(({
           </ToolButton>
         </ToolGroup>
 
-        <ToolGroup>
+        <ToolGroup className="desktop-only">
           <ToolButton 
+            aria-label="Desktop preview"
             active={previewMode === 'desktop'}
             onClick={() => setPreviewMode('desktop')}
             whileHover={{ scale: 1.02 }}
@@ -552,6 +637,7 @@ const EditorCore = forwardRef(({
             <FiMonitor size={16} />
           </ToolButton>
           <ToolButton 
+            aria-label="Tablet preview"
             active={previewMode === 'tablet'}
             onClick={() => setPreviewMode('tablet')}
             whileHover={{ scale: 1.02 }}
@@ -560,6 +646,7 @@ const EditorCore = forwardRef(({
             <FiTablet size={16} />
           </ToolButton>
           <ToolButton 
+            aria-label="Mobile preview"
             active={previewMode === 'mobile'}
             onClick={() => setPreviewMode('mobile')}
             whileHover={{ scale: 1.02 }}
@@ -602,6 +689,7 @@ const EditorCore = forwardRef(({
             List
           </ToolButton>
           <VoiceRecordButton 
+            aria-label={isRecording ? 'Stop voice input' : 'Start voice input'}
             recording={isRecording}
             onClick={toggleVoiceRecording}
             whileHover={{ scale: 1.1 }}

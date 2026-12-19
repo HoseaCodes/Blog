@@ -35,6 +35,24 @@ import subscriberRouter from "./routes/subscriber.js";
 import apiDocsRouter from "./routes/apiDocs.js";
 
 const app = express();
+
+// Canonicalize the apex domain onto www. Storm-Gate's CORS allowlist only
+// carries https://www.hoseacodes.com (its Lambda env is at the 4 KB cap), so a
+// login from https://hoseacodes.com fails its preflight with "Network Error".
+// Page loads only: /api is left alone so webhooks and cross-origin callers
+// that target the apex host are not broken by a redirect they can't follow.
+app.use((req, res, next) => {
+  const host = (req.headers.host || '').toLowerCase().split(':')[0];
+  if (
+    host === 'hoseacodes.com' &&
+    (req.method === 'GET' || req.method === 'HEAD') &&
+    !req.path.startsWith('/api')
+  ) {
+    return res.redirect(301, `https://www.hoseacodes.com${req.originalUrl}`);
+  }
+  next();
+});
+
 app.use(logger("dev"));
 app.use(express.json());
 // Default allowlist. asperiagames.com is included so the Asperia Games arcade

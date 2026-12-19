@@ -14,7 +14,7 @@ const logger = new Logger("articles");
 // Authenticated admin endpoints (getAdminArticles*) skip this filter.
 const PUBLIC_FILTER = { draft: { $ne: true }, archived: { $ne: true } };
 
-const SITE_URL = (process.env.SITE_URL || "https://hoseacodes.com").replace(/\/$/, "");
+const SITE_URL = (process.env.SITE_URL || "https://www.hoseacodes.com").replace(/\/$/, "");
 
 // Default text when the user didn't supply a custom linkedinIntro.
 function defaultLinkedInText(article) {

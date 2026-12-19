@@ -7,6 +7,7 @@ import {
   FiTrendingUp, FiUsers, FiClock, FiArrowRight, FiExternalLink
 } from "react-icons/fi";
 import { FaFacebook } from "react-icons/fa";
+import { media } from "./responsive";
 import moment from "moment";
 
 const SuccessContainer = styled.div`
@@ -17,6 +18,13 @@ const SuccessContainer = styled.div`
   align-items: center;
   justify-content: center;
   padding: 2rem;
+
+  ${media.phone} {
+    min-height: 100dvh;
+    padding: 0.75rem;
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
 `;
 
 const SuccessCard = styled(motion.div)`
@@ -27,6 +35,11 @@ const SuccessCard = styled(motion.div)`
   border: 1px solid rgba(102, 126, 234, 0.3);
   border-radius: 24px;
   padding: 3rem;
+
+  ${media.phone} {
+    border-radius: 16px;
+    padding: 1.5rem 1.25rem;
+  }
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
 `;
 
@@ -44,6 +57,11 @@ const IconWrapper = styled(motion.div)`
 
 const Title = styled.h1`
   font-size: 2rem;
+
+  ${media.phone} {
+    font-size: 1.5rem;
+  }
+
   font-weight: 700;
   text-align: center;
   margin: 0 0 1rem 0;

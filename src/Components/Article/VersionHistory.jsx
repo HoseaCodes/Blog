@@ -5,6 +5,7 @@ import {
   FiClock, FiUser, FiEdit3, FiEye, FiRotateCcw, FiGitBranch,
   FiMoreHorizontal, FiTrash2, FiCopy, FiArrowRight
 } from "react-icons/fi";
+import { media } from "./responsive";
 import moment from "moment";
 
 const VersionContainer = styled.div`
@@ -13,6 +14,10 @@ const VersionContainer = styled.div`
   color: white;
   overflow-y: auto;
   height: 100%;
+
+  ${media.phone} {
+    padding: 1rem;
+  }
 `;
 
 const VersionList = styled.div`
@@ -167,6 +172,15 @@ const ModalContent = styled(motion.div)`
   overflow: hidden;
   display: flex;
   flex-direction: column;
+
+  ${media.phone} {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    box-sizing: border-box;
+  }
 `;
 
 const ModalHeader = styled.div`
@@ -180,14 +194,27 @@ const ModalHeader = styled.div`
 const CompareView = styled.div`
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   overflow: hidden;
+
+  /* Phones: before/after stacked, each scrolling on its own. */
+  ${media.phone} {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
 `;
 
 const ComparePane = styled.div`
   padding: 1.5rem;
   overflow-y: auto;
   border-right: ${props => props.isLeft ? '1px solid rgba(255, 255, 255, 0.1)' : 'none'};
+  overflow-wrap: anywhere;
+
+  ${media.phone} {
+    padding: 1rem;
+    border-right: none;
+    border-bottom: ${props => props.isLeft ? '1px solid rgba(255, 255, 255, 0.1)' : 'none'};
+  }
 `;
 
 const LoadingState = styled.div`

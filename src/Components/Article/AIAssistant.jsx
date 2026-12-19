@@ -7,6 +7,7 @@ import {
   FiCopy, FiDownload, FiSettings, FiStar, FiEye, FiGlobe,
   FiBarChart2, FiUsers, FiClock, FiTag, FiLink2, FiImage, FiX
 } from "react-icons/fi";
+import { media } from "./responsive";
 
 const AIContainer = styled.div`
   display: flex;
@@ -20,25 +21,69 @@ const AIHeader = styled.div`
   padding: 1.5rem;
   background: rgba(0, 0, 0, 0.2);
   border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+
+  ${media.phone} {
+    padding: 0.75rem 1rem;
+    align-items: center;
+  }
+`;
+
+const AICloseButton = styled.button`
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin: -0.5rem -0.5rem 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  border-radius: 50%;
+  color: white;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  ${media.phone} {
+    margin: 0;
+  }
 `;
 
 const AITitle = styled.h2`
   margin: 0 0 0.5rem 0;
   font-size: 1.5rem;
   font-weight: 700;
+
+  ${media.phone} {
+    margin: 0;
+    font-size: 1.125rem;
+  }
 `;
 
 const AISubtitle = styled.p`
   margin: 0;
   opacity: 0.8;
   font-size: 0.9rem;
+
+  ${media.phone} {
+    font-size: 0.75rem;
+  }
 `;
 
 const AIContent = styled.div`
   flex: 1;
   display: grid;
-  grid-template-columns: 300px 1fr;
+  grid-template-columns: 300px minmax(0, 1fr);
   overflow: hidden;
+
+  /* Phones: tools become a swipeable chip strip above the workspace. */
+  ${media.phone} {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
 `;
 
 const AISidebar = styled.div`
@@ -46,6 +91,33 @@ const AISidebar = styled.div`
   border-right: 1px solid rgba(255, 255, 255, 0.2);
   padding: 1rem;
   overflow-y: auto;
+
+  ${media.phone} {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Flatten categories so every tool is one chip in the strip. */
+    & > * {
+      display: contents;
+    }
+
+    /* Category headings and the score cards don't fit a chip strip. */
+    h3,
+    .ai-quality-scores {
+      display: none;
+    }
+  }
 `;
 
 const AIMain = styled.div`
@@ -82,10 +154,23 @@ const ToolButton = styled(motion.button)`
   gap: 0.5rem;
   font-size: 0.875rem;
   transition: all 0.3s ease;
+  touch-action: manipulation;
 
-  &:hover {
-    background: rgba(255, 255, 255, 0.2);
-    transform: translateX(4px);
+  ${media.hover} {
+    &:hover {
+      background: rgba(255, 255, 255, 0.2);
+      transform: translateX(4px);
+    }
+  }
+
+  ${media.phone} {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 40px;
+    margin: 0;
+    padding: 0.5rem 0.875rem;
+    border-radius: 999px;
+    white-space: nowrap;
   }
 `;
 
@@ -96,12 +181,23 @@ const WorkspaceHeader = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  ${media.phone} {
+    padding: 0.75rem 1rem;
+  }
 `;
 
 const WorkspaceContent = styled.div`
   flex: 1;
   padding: 1.5rem;
   overflow-y: auto;
+
+  ${media.phone} {
+    padding: 1rem;
+  }
+
 `;
 
 const PromptInput = styled.textarea`
@@ -171,6 +267,7 @@ const ResultContent = styled.div`
 
 const QuickActions = styled.div`
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 1rem;
 `;
@@ -553,10 +650,21 @@ function AIAssistant({
   return (
     <AIContainer>
       <AIHeader>
-        <AITitle>AI Writing Assistant</AITitle>
-        <AISubtitle>
-          Powered by GPT • {results.length} suggestions generated
-        </AISubtitle>
+        <div style={{ minWidth: 0 }}>
+          <AITitle>AI Writing Assistant</AITitle>
+          <AISubtitle>
+            Powered by GPT • {results.length} suggestions generated
+          </AISubtitle>
+        </div>
+        {setIsOpen && (
+          <AICloseButton
+            type="button"
+            onClick={() => setIsOpen(false)}
+            aria-label="Close AI Assistant"
+          >
+            <FiX size={20} />
+          </AICloseButton>
+        )}
       </AIHeader>
 
       <AIContent>
@@ -582,7 +690,7 @@ function AIAssistant({
             </ToolCategory>
           ))}
 
-          <ToolCategory>
+          <ToolCategory className="ai-quality-scores">
             <CategoryTitle>Quality Scores</CategoryTitle>
             {Object.entries(qualityScores).map(([metric, score]) => (
               <ScoreCard key={metric}>

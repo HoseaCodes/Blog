@@ -40,6 +40,11 @@ const costFor = (model, chars) => (PRICE_PER_1K[model] || 0) * (chars / 1000);
 
 const todayKey = () => new Date().toISOString().slice(0, 10); // YYYY-MM-DD UTC
 
+// Readers see this (the client appends "— using browser voice"). The real
+// cause (e.g. OpenAI "429 You have no credits remaining…" with a billing
+// link) goes to the log only: it is the site's business, not the reader's.
+const UNAVAILABLE_MSG = 'Premium voice unavailable';
+
 const stripMarkdown = (md = '') =>
   md
     .replace(/```[\s\S]*?```/g, ' ')          // fenced code blocks
@@ -96,6 +101,7 @@ async function synthesizeSpeech(req, res) {
     if (!userId) return res.status(401).json({ msg: 'Missing user id.' });
 
     const isAdmin = ADMIN_USER_IDS.includes(userId);
+    let reservedDate = null;
     if (!isAdmin) {
       const today = todayKey();
       const usage = await TtsUsage.findOne({ userId });
@@ -111,22 +117,38 @@ async function synthesizeSpeech(req, res) {
         { userId, date: today, count: usedToday + 1 },
         { upsert: true, new: true, setDefaultsOnInsert: true }
       );
+      reservedDate = today;
     }
 
     const chunks = chunkText(cleaned);
     logger.info(`TTS request: ${cleaned.length} chars in ${chunks.length} chunk(s)`);
 
-    const buffers = await Promise.all(
-      chunks.map(async (chunk) => {
-        const speech = await getOpenAI().audio.speech.create({
-          model: MODEL,
-          voice: VOICE,
-          input: chunk,
-          response_format: 'mp3',
-        });
-        return Buffer.from(await speech.arrayBuffer());
-      })
-    );
+    let buffers;
+    try {
+      buffers = await Promise.all(
+        chunks.map(async (chunk) => {
+          const speech = await getOpenAI().audio.speech.create({
+            model: MODEL,
+            voice: VOICE,
+            input: chunk,
+            response_format: 'mp3',
+          });
+          return Buffer.from(await speech.arrayBuffer());
+        })
+      );
+    } catch (err) {
+      logger.error(`OpenAI TTS failed (status ${err.status ?? 'n/a'}, code ${err.code ?? 'n/a'}): ${err.message}`);
+      // The reader got no audio, so give back the listen reserved above.
+      if (reservedDate) {
+        await TtsUsage.updateOne(
+          { userId, date: reservedDate, count: { $gt: 0 } },
+          { $inc: { count: -1 } }
+        ).catch((e) => logger.error(`TTS usage refund failed: ${e.message}`));
+      }
+      // 503, not OpenAI's 429: the client reads 429 as "your daily listen
+      // is used up", which is not what happened.
+      return res.status(503).json({ msg: UNAVAILABLE_MSG });
+    }
 
     const audio = Buffer.concat(buffers);
 
@@ -141,7 +163,7 @@ async function synthesizeSpeech(req, res) {
     return res.send(audio);
   } catch (err) {
     logger.error(err);
-    return res.status(500).json({ msg: err.message || 'TTS failed.' });
+    return res.status(500).json({ msg: UNAVAILABLE_MSG });
   }
 }
 

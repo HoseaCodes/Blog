@@ -52,3 +52,6 @@ storybook-static
 
 # MkDocs build output — generated, never committed
 site/
+
+# stray build archives
+*.tar.gz

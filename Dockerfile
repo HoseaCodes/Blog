@@ -1,32 +1,46 @@
-# Use the official Node.js 14 image as base
-FROM node:20
+# Two stages: build the React app with every package, then run the server
+# from a slim image holding only production packages, as a non-root user.
 
-# Set the working directory in the container
+# ---- build ----
+FROM node:24-bookworm AS build
 WORKDIR /app
 
-# Set environment variables to skip preflight check and suppress warnings
-ENV SKIP_PREFLIGHT_CHECK=true
-ENV CI=true
+ENV SKIP_PREFLIGHT_CHECK=true \
+    CI=true \
+    NODE_OPTIONS=--max-old-space-size=4096
 
-# Copy package.json and package-lock.json to the working directory
-COPY package*.json ./
+# Install from the lockfile (npm ci), as CI does: the committed lockfile pins
+# a Babel tree that builds; a fresh resolve can break react-scripts 4.
+COPY package.json package-lock.json ./
+RUN npm ci --legacy-peer-deps
 
-# Install dependencies
-RUN npm install --legacy-peer-deps
-
-# Copy the rest of the application code
 COPY . .
+RUN npm run build
 
-# Build the React app
-RUN npm run build 
+# Drop test, lint and Storybook packages: the server uses none of them.
+RUN npm prune --omit=dev --legacy-peer-deps
 
-# Expose the port the app runs on
+# ---- runtime ----
+FROM node:24-bookworm-slim
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    PORT=8080
+
+# Everything from the build stage except the source the build already used.
+COPY --from=build --chown=node:node /app/package.json /app/package-lock.json ./
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/build ./build
+COPY --chown=node:node server.js app.js ./
+COPY --chown=node:node api ./api
+COPY --chown=node:node config ./config
+COPY --chown=node:node controllers ./controllers
+COPY --chown=node:node cron ./cron
+COPY --chown=node:node models ./models
+COPY --chown=node:node routes ./routes
+COPY --chown=node:node services ./services
+COPY --chown=node:node utils ./utils
+
+USER node
 EXPOSE 8080
-
-# Set environment variables
-ARG NODE_ENV=production
-ENV NODE_ENV=${NODE_ENV}
-ENV PORT=8080
-
-# Run the backend server
 CMD ["node", "server.js"]

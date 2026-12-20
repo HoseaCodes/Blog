@@ -1,3 +1,6 @@
+/**
+ * @jest-environment jsdom
+ */
 import DOMPurify from 'dompurify';
 
 /**

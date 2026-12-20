@@ -122,7 +122,11 @@ const config = {
   // restoreMocks: false,
 
   // The root directory that Jest should scan for tests and modules within
-  rootDir: "./test",
+  // The project root, so babel-jest finds .babelrc for the server files the
+  // tests import (controllers/, utils/). With rootDir "./test" those weren't
+  // transpiled and every suite importing them failed to parse.
+  rootDir: ".",
+  roots: ["<rootDir>/test"],
 
   // A list of paths to directories that Jest should use to search for files in
   // roots: [
@@ -145,7 +149,8 @@ const config = {
   // snapshotSerializers: [],
 
   // The test environment that will be used for testing
-  testEnvironment: "jsdom",
+  // These are server unit tests (controllers, utils).
+  testEnvironment: "node",
 
   // Options that will be passed to the testEnvironment
   // testEnvironmentOptions: {},

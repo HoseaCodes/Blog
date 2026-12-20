@@ -1,3 +1,5 @@
+import os from "os";
+import path from "path";
 // The Express application, with NO side effects at import time (no DB
 // connection, no cron, no app.listen, no build-folder serving). This lets
 // integration tests import `app` and drive it with supertest in-process.
@@ -98,6 +100,9 @@ app.use(
 app.use(
   fileUpload({
     useTempFiles: true,
+    // The system temp folder: the app runs as a non-root user that can't
+    // write into /app.
+    tempFileDir: path.join(os.tmpdir(), "uploads"),
   })
 );
 

@@ -14,13 +14,11 @@ import favicon from "serve-favicon";
 import express from "express";
 import app from "./app.js";
 import connectDB from "./config/db.js";
-import { imageOp } from "./utils/imageOp.js";
 import { initScheduledPostJob } from "./cron/scheduledPost.js";
 // import { initBackUpDBJob } from "./cron/backupDB.js";
 // import { dbAutoBackUp } from "./cron/backupDB.js";
 
 dotenv.config();
-imageOp();
 connectDB();
 
 const __dirname = path.resolve();

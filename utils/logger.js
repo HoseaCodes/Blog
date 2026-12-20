@@ -1,70 +1,64 @@
-//Bringing Winston in
 import winston from "winston";
 
-//Simple function to return the current date and time
-const timeStamp = () => {
-  return new Date(Date.now()).toUTCString();
+// One shared winston logger. It writes to stdout, which is what `fly logs`
+// shows; the old file at ./logs/allLogs.log only lived on the machine and was
+// lost on every deploy. Local development also keeps the file. Tests stay
+// quiet so their output isn't buried.
+const isProduction = process.env.NODE_ENV === "production";
+const isTest = process.env.NODE_ENV === "test";
+
+const line = winston.format.printf(
+  ({ timestamp, level, message, service }) =>
+    `${timestamp} | ${level} | ${message} | From: ${service}`
+);
+
+const transports = [new winston.transports.Console({ silent: isTest })];
+if (!isProduction && !isTest) {
+  transports.push(new winston.transports.File({ filename: "./logs/allLogs.log" }));
+}
+
+const base = winston.createLogger({
+  level: process.env.LOG_LEVEL || "info",
+  format: winston.format.combine(winston.format.timestamp(), line),
+  transports,
+});
+
+// Errors are often passed as Error objects; keep their stack, not "[object Object]".
+const text = (message) => {
+  if (message instanceof Error) return message.stack || message.message;
+  if (typeof message === "string") return message;
+  try {
+    return JSON.stringify(message);
+  } catch {
+    return String(message);
+  }
 };
 
-//Here we create our Custom Logger class
+// Same interface as before: new Logger("articles").info("..."), .error(err).
 class CustomLogger {
-  //We want to attach the service route to each instance, so when we call it from our services it gets attached to the message
   constructor(service) {
-    this.log_data = null;
     this.service = service;
-
-    const logger = winston.createLogger({
-      transports: [
-        //Here we declare the winston transport, and assign it to our file: allLogs.log
-        new winston.transports.File({
-          filename: `./logs/allLogs.log`,
-        }),
-      ],
-
-      format: winston.format.printf((info) => {
-        //Here is our custom message
-        let message = `${timeStamp()} | ${info.level} |  ${
-          info.message
-        } | From: ${service} controller `;
-
-        return message;
-      }),
-    });
-
-    this.logger = logger;
+    this.log_data = null;
   }
 
   setLogData(log_data) {
     this.log_data = log_data;
   }
 
-  async info(message) {
-    this.logger.log("info", message);
+  info(message) {
+    base.info(text(message), { service: this.service });
   }
 
-  async info(message, obj) {
-    this.logger.log("info", message, {
-      obj,
-    });
+  debug(message) {
+    base.debug(text(message), { service: this.service });
   }
 
-  async debug(message) {
-    this.logger.log("debug", message);
+  warn(message) {
+    base.warn(text(message), { service: this.service });
   }
 
-  async debug(message, obj) {
-    this.logger.log("debug", message, {
-      obj,
-    });
-  }
-
-  async error(message) {
-    this.logger.log("error", message);
-  }
-  async error(message, obj) {
-    this.logger.log("error", message, {
-      obj,
-    });
+  error(message) {
+    base.error(text(message), { service: this.service });
   }
 }
 

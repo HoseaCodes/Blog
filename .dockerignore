@@ -70,3 +70,7 @@ config.js
 fly.toml
 
 set-fly-secrets.sh
+
+# upload temp files & generated docs site
+tmp
+site

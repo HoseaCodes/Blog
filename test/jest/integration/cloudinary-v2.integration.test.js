@@ -172,8 +172,10 @@ describe('Cloudinary v2 Integration Tests', () => {
   });
 
   describe('Node.js Compatibility', () => {
-    it('should work with Node 20.x (project requirement)', () => {
-      expect(process.version).toMatch(/^v20\./);
+    it('runs on the Node major version in package.json engines', () => {
+      const { engines } = require('../../../package.json');
+      const major = String(engines.node).match(/\d+/)[0];
+      expect(process.version).toMatch(new RegExp(`^v${major}\\.`));
     });
 
     it('should not require Node 6 or 8 support (dropped in v2)', () => {

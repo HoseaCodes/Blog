@@ -46,15 +46,20 @@ jobs:
           name: snyk-dependency-report
           path: snyk.html
           retention-days: 5
+  # Lint and unit tests must pass (both were report-only before).
   lint:
     needs: [static-scan, dependency-scan]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
-      - run: npm i --legacy-peer-deps
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --legacy-peer-deps
       - name: lint
-        continue-on-error: true
         run: npm run lint
+      - name: unit tests
+        run: npm test
   integration-test:
     needs: [static-scan, dependency-scan]
     runs-on: ubuntu-latest
@@ -75,7 +80,7 @@ jobs:
           cache-dependency-path: arcade-api/go.sum
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
       # ubuntu-latest ships a running Docker daemon, so Testcontainers can boot
       # the real MongoDB and Postgres images the integration suite tests against.
       - name: Install dependencies
@@ -96,9 +101,9 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v2
       - name: Set up Node.js
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
       # Install from the lockfile — do NOT delete it. react-scripts@4.0.3 pins
       # @babel/core to 7.12.3 while floating babel-preset-react-app to ^10.0.0,
       # which resolves to 10.1.0 and requires ^7.16.0. Resolving without the

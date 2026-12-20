@@ -159,7 +159,8 @@ describe('Media Controller', () => {
 
       await deleteMedia(req, res);
 
-      expect(cloudinary.v2.uploader.destroy).toHaveBeenCalledWith('test-image');
+      // Videos need resource_type "video" to be found; images default to "image".
+      expect(cloudinary.v2.uploader.destroy).toHaveBeenCalledWith('test-image', { resource_type: 'image' });
       expect(res.json).toHaveBeenCalledWith({
         status: 'success',
         msg: 'Media deleted successfully'

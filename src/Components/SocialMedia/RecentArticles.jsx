@@ -1,38 +1,25 @@
-import React from "react";
+import React, { useContext } from "react";
+import { GlobalState } from "../../GlobalState";
 import styled from "styled-components";
 
-const ARTICLES = [
-  {
-    id: 1,
-    title: "Scaling Authentication Systems to Handle 2M+ Daily Requests",
-    excerpt:
-      "Deep dive into distributed authentication architecture, implementing OpenTelemetry observability, and managing high-scale user sessions across microservices.",
-    readTime: "8 min read",
-    date: "Dec 10, 2024",
-    category: "Distributed Systems",
-    link: "/blog/scaling-authentication-systems",
-  },
-  {
-    id: 2,
-    title: "Microservices Observability: OpenTelemetry Implementation Guide",
-    excerpt:
-      "Complete walkthrough of implementing distributed tracing, metrics collection, and logging strategies for production microservices at enterprise scale.",
-    readTime: "12 min read",
-    date: "Dec 5, 2024",
-    category: "Observability",
-    link: "/blog/microservices-observability",
-  },
-  {
-    id: 3,
-    title: "Infrastructure Modernization: Monolith to Microservices Migration",
-    excerpt:
-      "Strategic approach to breaking down legacy systems, handling data consistency, and ensuring zero-downtime deployments during architecture transitions.",
-    readTime: "15 min read",
-    date: "Nov 28, 2024",
-    category: "Architecture",
-    link: "/blog/monolith-to-microservices",
-  },
-];
+// The three newest published articles (the list endpoint only returns
+// public ones). Same read-time rule as the article page: 238 words a minute.
+const readMinutes = (a) => {
+  const words = a.wordCount || (a.markdown || "").split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 238));
+};
+
+const toCard = (a) => ({
+  id: a._id,
+  title: a.title || "Untitled",
+  excerpt: a.description || (a.markdown || "").replace(/[#>*_`\[\]]/g, "").slice(0, 160),
+  readTime: `${readMinutes(a)} min read`,
+  date: a.createdAt
+    ? new Date(a.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    : "",
+  category: a.categories?.[0] || "Article",
+  link: `/blog/${encodeURIComponent(a.slug || a._id)}`,
+});
 
 /* ------------------------------------------------------------------
    Styled components
@@ -311,6 +298,16 @@ const FooterCTA = styled.a`
 ------------------------------------------------------------------ */
 
 const RecentArticles = () => {
+  const state = useContext(GlobalState);
+  const [articles] = state.articlesAPI.articles;
+  const latest = [...(articles || [])]
+    .filter((a) => !a.draft && !a.archived)
+    .sort((x, y) => new Date(y.createdAt) - new Date(x.createdAt))
+    .slice(0, 3)
+    .map(toCard);
+  // Nothing to show until the list loads (or if there are no posts).
+  if (!latest.length) return null;
+
   return (
     <Section>
       <BgAccent />
@@ -325,7 +322,7 @@ const RecentArticles = () => {
         </Header>
 
         <Grid>
-          {ARTICLES.map((article) => (
+          {latest.map((article) => (
             <Card key={article.id} href={article.link}>
               <Category>{article.category}</Category>
               <Title>{article.title}</Title>

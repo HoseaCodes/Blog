@@ -513,7 +513,6 @@ function SEOAnalyzer({ article, updateArticle, performanceScore, seoAPI }) {
         icon: FiBarChart2,
         priority: 'medium',
         message: `Add ${missing.slice(0, 2).join(' and ')} to improve content structure`,
-        action: 'improve_structure',
         missing
       });
     }
@@ -529,7 +528,6 @@ function SEOAnalyzer({ article, updateArticle, performanceScore, seoAPI }) {
           icon: FiEdit3,
           priority: 'high',
           message: titleLength === 0 ? 'Add a title to your article' : 'Title should be at least 30 characters',
-          action: 'optimize_title',
           currentLength: titleLength,
           targetLength: '50-60'
         });
@@ -564,8 +562,7 @@ function SEOAnalyzer({ article, updateArticle, performanceScore, seoAPI }) {
           type: 'Links & Media',
           icon: FiLink,
           priority: 'low',
-          message: `Add ${missing.join(' and ')} to enhance your content`,
-          action: 'add_links_media'
+          message: `Add ${missing.join(' and ')} to enhance your content`
         });
       }
     }
@@ -612,15 +609,6 @@ function SEOAnalyzer({ article, updateArticle, performanceScore, seoAPI }) {
   // Apply suggestion handlers
   const applySuggestion = useCallback((suggestion) => {
     switch (suggestion.action) {
-      case 'optimize_title':
-        if (!article.title || article.title.length < 30) {
-          const optimizedTitle = article.title ? 
-            `${article.title} - Complete Guide` :
-            `Complete Guide to ${article.metadata?.category || 'Your Topic'}`;
-          updateArticle({ title: optimizedTitle });
-        }
-        break;
-
       case 'optimize_description':
         if (!article.publishing?.seo?.metaDescription) {
           const autoDescription = generateMetaDescription(article.content, article.title);
@@ -640,18 +628,9 @@ function SEOAnalyzer({ article, updateArticle, performanceScore, seoAPI }) {
         setShowKeywordInput(true);
         break;
 
-      case 'improve_structure':
-        if (article.content) {
-          const structuredContent = addBasicStructure(article.content);
-          updateArticle({ content: structuredContent });
-        }
-        break;
-
-      case 'add_links_media':
-        if (article.content) {
-          const enhancedContent = `${article.content}\n\n## Additional Resources\n\n- [Related Resource](https://example.com)\n- [Learn More](https://example.org)\n\n![Example Image](https://via.placeholder.com/400x200)`;
-          updateArticle({ content: enhancedContent });
-        }
+      // Title, structure, and links & media are advice only: an automatic
+      // fix would put made-up text, headings or links into the article.
+      default:
         break;
     }
   }, [article, updateArticle]);
@@ -665,38 +644,6 @@ function SEOAnalyzer({ article, updateArticle, performanceScore, seoAPI }) {
       description = description.substring(0, description.lastIndexOf(' ')) + '...';
     }
     return description;
-  };
-
-  const addBasicStructure = (content) => {
-    if (!content) return content;
-    
-    const lines = content.split('\n');
-    let structuredLines = [];
-    let inCodeBlock = false;
-    
-    for (let line of lines) {
-      if (line.trim().startsWith('```')) {
-        inCodeBlock = !inCodeBlock;
-      }
-      
-      if (!inCodeBlock && line.trim() && 
-          !line.startsWith('#') && 
-          !line.startsWith('- ') && 
-          !line.startsWith('* ') &&
-          line.length > 20 && 
-          line.length < 60 &&
-          !line.includes('const ') &&
-          !line.includes('function ')) {
-        
-        if (!line.startsWith('##')) {
-          line = '## ' + line;
-        }
-      }
-      
-      structuredLines.push(line);
-    }
-    
-    return structuredLines.join('\n');
   };
 
   // Manual analysis
@@ -930,7 +877,7 @@ function SEOAnalyzer({ article, updateArticle, performanceScore, seoAPI }) {
                   {suggestion.message}
                 </div>
                 
-                <SuggestionActions>
+                {suggestion.action && <SuggestionActions>
                   <ActionButton
                     primary
                     onClick={() => applySuggestion(suggestion)}
@@ -940,7 +887,7 @@ function SEOAnalyzer({ article, updateArticle, performanceScore, seoAPI }) {
                     <FiZap size={12} />
                     Apply
                   </ActionButton>
-                </SuggestionActions>
+                </SuggestionActions>}
               </SuggestionCard>
             ))}
           </AnimatePresence>

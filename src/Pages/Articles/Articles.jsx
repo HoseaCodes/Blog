@@ -1397,6 +1397,15 @@ function EnterpriseTechGuide() {
     fetchMostLikedArticle();
   }, []);
 
+  // Same rule as the article page: 238 words a minute. Members articles in
+  // the list carry only a preview, plus the full article's wordCount.
+  const readMinutes = (article) => {
+    const words =
+      article.wordCount ||
+      (article.markdown || "").split(/\s+/).filter(Boolean).length;
+    return Math.max(1, Math.round(words / 238));
+  };
+
   // Transform DB articles to UI shape — public listing excludes drafts/archived
   const transformedArticles = (articles || [])
     .filter((article) => !article.draft && !article.archived)
@@ -1412,7 +1421,7 @@ function EnterpriseTechGuide() {
       category: uiCategory,
       subCategory: dbCategory,
       image: article.images?.url || FALLBACK_IMG,
-      readTime: article.readTime || "5 min read",
+      readTime: `${readMinutes(article)} min read`,
       members: article.access === "members",
       createdAt: article.createdAt,
       publishDate: article.createdAt

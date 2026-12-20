@@ -405,6 +405,36 @@ const TipMessage = styled.div`
   border-left: 3px solid rgba(102, 126, 234, 0.6);
 `;
 
+// Rough syllable count for English: vowel groups, minus a silent final "e".
+const syllables = (word) => {
+  const w = word.toLowerCase().replace(/[^a-z]/g, '');
+  if (!w) return 0;
+  if (w.length <= 3) return 1;
+  const groups = w.replace(/e$/, '').match(/[aeiouy]+/g);
+  return Math.max(1, groups ? groups.length : 1);
+};
+
+// Flesch reading ease on the prose: code blocks, links and markdown removed.
+const measureText = (markdown) => {
+  const prose = markdown
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`]*`/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_~|-]/g, ' ');
+  const words = prose.split(/\s+/).filter(w => /[a-z0-9]/i.test(w));
+  if (!words.length) return { words: 0, readability: 0, wordsPerSentence: 0 };
+  const sentences = Math.max(1, (prose.match(/[.!?]+(\s|$)/g) || []).length);
+  const syl = words.reduce((n, w) => n + syllables(w), 0);
+  const wps = words.length / sentences;
+  const ease = 206.835 - 1.015 * wps - 84.6 * (syl / words.length);
+  return {
+    words: words.length,
+    readability: Math.round(Math.min(100, Math.max(0, ease))),
+    wordsPerSentence: Math.round(wps),
+  };
+};
+
 function AIAssistant({ 
   article, 
   updateArticle, 
@@ -540,9 +570,18 @@ function AIAssistant({
           result = await aiAPI.summarizeContent(content);
           break;
           
-        case 'keywords':
-          result = { keywords: ['SEO', 'keywords', 'coming', 'soon'] };
+        case 'keywords': {
+          const kw = await aiAPI.generateContent(
+            `List 10 search keywords or short phrases readers would use to find this article. One per line, no numbering, no commentary.\n\nTitle: ${article.title || ''}\n\n${(article.content || '').substring(0, 3000)}`,
+            { contentType: 'keywords' }
+          );
+          const keywords = (kw.content || '')
+            .split('\n')
+            .map(line => line.replace(/^\s*(\d+[.)]|[-*•])\s*/, '').replace(/^["']|["']$/g, '').trim())
+            .filter(Boolean);
+          result = { items: keywords, content: kw.content };
           break;
+        }
           
         case 'meta':
           result = await aiAPI.generateMetaTags(article.title || '', article.content || '');
@@ -596,6 +635,15 @@ function AIAssistant({
   const applyResult = (content) => {
     if (activeTool === 'titles' || activeTool === 'hooks') {
       updateArticle({ title: content });
+    } else if (activeTool === 'keywords') {
+      // A keyword becomes a tag, not body text.
+      const tags = article.metadata?.tags || [];
+      const fresh = (Array.isArray(content) ? content : [content])
+        .map(t => String(t).trim())
+        .filter(t => t && !tags.includes(t));
+      if (fresh.length) {
+        updateArticle({ metadata: { ...article.metadata, tags: [...tags, ...fresh] } });
+      }
     } else if (activeTool === 'meta') {
       updateArticle({
         publishing: {
@@ -639,13 +687,9 @@ function AIAssistant({
     await generateContent(actionType, `${actionType} this text: "${selectedText}"`);
   };
 
-  const qualityScores = {
-    clarity: 85,
-    readability: 92,
-    engagement: 78,
-    seo: 73,
-    originality: 88
-  };
+  // Measured from the article text (no AI): Flesch reading ease, plus the
+  // numbers it's built from.
+  const textStats = measureText(article.content || '');
 
   return (
     <AIContainer>
@@ -691,13 +735,27 @@ function AIAssistant({
           ))}
 
           <ToolCategory className="ai-quality-scores">
-            <CategoryTitle>Quality Scores</CategoryTitle>
-            {Object.entries(qualityScores).map(([metric, score]) => (
-              <ScoreCard key={metric}>
-                <ScoreValue score={score}>{score}/100</ScoreValue>
-                <ScoreLabel>{metric.charAt(0).toUpperCase() + metric.slice(1)}</ScoreLabel>
+            <CategoryTitle>Text Stats</CategoryTitle>
+            {textStats.words === 0 ? (
+              <ScoreCard>
+                <ScoreLabel>Start writing to see readability.</ScoreLabel>
               </ScoreCard>
-            ))}
+            ) : (
+              <>
+                <ScoreCard title="Flesch reading ease: 60+ is plain English, under 30 is very hard.">
+                  <ScoreValue score={textStats.readability}>{textStats.readability}/100</ScoreValue>
+                  <ScoreLabel>Readability</ScoreLabel>
+                </ScoreCard>
+                <ScoreCard>
+                  <ScoreValue score={100} style={{ color: 'inherit' }}>{textStats.words.toLocaleString()}</ScoreValue>
+                  <ScoreLabel>Words</ScoreLabel>
+                </ScoreCard>
+                <ScoreCard title="Aim for under 20 words a sentence.">
+                  <ScoreValue score={100} style={{ color: 'inherit' }}>{textStats.wordsPerSentence}</ScoreValue>
+                  <ScoreLabel>Words per sentence</ScoreLabel>
+                </ScoreCard>
+              </>
+            )}
           </ToolCategory>
         </AISidebar>
 
@@ -858,7 +916,7 @@ function AIAssistant({
                       <ActionButton 
                         primary
                         onClick={() => applyResult(
-                          Array.isArray(result.content) ? result.content[0] : result.content
+                          Array.isArray(result.content) && result.tool !== 'keywords' ? result.content[0] : result.content
                         )}
                       >
                         <FiCheckCircle size={14} />

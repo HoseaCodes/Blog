@@ -3,8 +3,6 @@ import styled from 'styled-components';
 import { Link, useHistory, useParams } from "react-router-dom";
 import { GlobalState } from "../../GlobalState";
 import { MdBookmarkBorder, MdClose } from "react-icons/md";
-import { FaRegThumbsUp } from "react-icons/fa";
-import { BiCheckShield, BiDotsHorizontalRounded } from "react-icons/bi";
 import axios from "axios";
 
 // =============================================
@@ -220,47 +218,10 @@ const UserName = styled.div`
   margin-bottom: ${mediumTheme.spacing.xs};
 `;
 
-const UserStats = styled.div`
-  font-size: ${mediumTheme.typography.fontSize.sm};
-  color: ${mediumTheme.colors.text.secondary};
-  margin-bottom: ${mediumTheme.spacing.sm};
-`;
-
-const UserBio = styled.div`
-  font-size: ${mediumTheme.typography.fontSize.sm};
-  color: ${mediumTheme.colors.text.secondary};
-  line-height: ${mediumTheme.typography.lineHeight.relaxed};
-  margin-bottom: ${mediumTheme.spacing.md};
-`;
-
 const ButtonGroup = styled.div`
   display: flex;
   gap: ${mediumTheme.spacing.sm};
   align-items: center;
-`;
-
-const BookmarkButton = styled.button`
-  background: none;
-  border: 1px solid ${mediumTheme.colors.background.border};
-  border-radius: 50%;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: ${mediumTheme.colors.text.secondary};
-  transition: all 0.2s ease;
-
-  &:hover {
-    background-color: ${mediumTheme.colors.background.hover};
-    border-color: ${mediumTheme.colors.accent.green};
-    color: ${mediumTheme.colors.accent.green};
-  }
-
-  svg {
-    font-size: 18px;
-  }
 `;
 
 const RelatedSection = styled.div`
@@ -660,9 +621,7 @@ const RightColumn = ({ user, articles, viewComment, setViewComment }) => {
             <CommentsHeader>
               <h4>Responses ({comments.comments.length})</h4>
               <div className="actions">
-                <BiCheckShield />
-                <BiDotsHorizontalRounded />
-                <MdClose onClick={() => setViewComment(false)} />
+                <MdClose onClick={() => setViewComment(false)} aria-label="Close responses" role="button" />
               </div>
             </CommentsHeader>
 
@@ -712,19 +671,11 @@ const RightColumn = ({ user, articles, viewComment, setViewComment }) => {
                         alt={`${comment.name}-avatar`}
                       />
                       <div className="info">
-                        <h3>
-                          {comment.name}
-                          <span className="author-badge">AUTHOR</span>
-                        </h3>
+                        <h3>{comment.name}</h3>
                         <p>{timeAgo}</p>
                       </div>
-                      <BiDotsHorizontalRounded />
                     </div>
                     <div className="comment-content">{comment.comment}</div>
-                    <div className="comment-actions">
-                      <FaRegThumbsUp />
-                      <button>Reply</button>
-                    </div>
                   </CommentItem>
                 );
               })
@@ -766,18 +717,14 @@ const RightColumn = ({ user, articles, viewComment, setViewComment }) => {
                   src={currentUser.avatar || "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT0k6I8WItSjK0JTttL3FwACOA6yugI29xvLw&usqp=CAU"}
                   alt="author"
                 />
-                <UserName>{currentUser.name || "Will Smith"}</UserName>
-                <UserStats>119 Followers</UserStats>
-                <UserBio>
-                  Software Engineer | Python Programmer | Java Programmer | Tech
-                  Enthusiast | JavaScript Programmer | React Lover | Mobile
-                  Developer
-                </UserBio>
+                <UserName>{currentUser.name || "Reader"}</UserName>
                 <ButtonGroup>
-                  <ActionButton primary>Follow</ActionButton>
-                  <BookmarkButton>
-                    <MdBookmarkBorder />
-                  </BookmarkButton>
+                  <ActionButton primary onClick={() => history.push("/saved")}>
+                    <MdBookmarkBorder /> Saved articles
+                  </ActionButton>
+                  <ActionButton onClick={() => history.push("/profile")}>
+                    Your profile
+                  </ActionButton>
                 </ButtonGroup>
               </UserCard>
             </>

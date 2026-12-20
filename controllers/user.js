@@ -32,6 +32,64 @@ async function ownAccountOrAdmin(req, res, next) {
   }
 }
 
+// The signed-in reader's own profile in the blog DB, found by email
+// (Storm-Gate ids differ from local ids). GET /api/user/me, PUT /api/user/me.
+const MY_TEXT_FIELDS = ["name", "title", "phone", "location", "aboutMe"];
+const MY_LIST_FIELDS = ["skills", "websites", "work", "education", "socialMedia"];
+const MY_FIELDS = [...MY_TEXT_FIELDS, ...MY_LIST_FIELDS];
+
+function myProfileOf(user) {
+  const out = { email: user.email, avatar: user.avatar };
+  for (const key of MY_FIELDS) out[key] = user[key] ?? (MY_LIST_FIELDS.includes(key) ? [] : "");
+  return out;
+}
+
+async function findMe(req) {
+  const email = normEmail(req.user?.email);
+  if (!email) return null;
+  // Sign-in (utils/auth.js) creates the row under Storm-Gate's exact email.
+  const exact = await Users.findOne({ email: req.user.email });
+  if (exact) return exact;
+  const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return Users.findOne({ email: new RegExp(`^${escaped}$`, "i") });
+}
+
+async function getMyProfile(req, res) {
+  try {
+    const me = await findMe(req);
+    if (!me) return res.status(404).json({ msg: "No profile yet" });
+    return res.json({ profile: myProfileOf(me) });
+  } catch (err) {
+    logger.error(err);
+    return res.status(500).json({ msg: "Something went wrong" });
+  }
+}
+
+async function updateMyProfile(req, res) {
+  try {
+    const me = await findMe(req);
+    if (!me) return res.status(404).json({ msg: "No profile yet" });
+    const body = req.body || {};
+    for (const key of MY_TEXT_FIELDS) {
+      if (body[key] === undefined) continue;
+      if (typeof body[key] !== "string") return res.status(400).json({ msg: `${key} must be text` });
+      const value = body[key].trim().slice(0, key === "aboutMe" ? 2000 : 200);
+      if (key === "name" && !value) return res.status(400).json({ msg: "Name is required" });
+      me[key] = value;
+    }
+    for (const key of MY_LIST_FIELDS) {
+      if (body[key] === undefined) continue;
+      const list = Array.isArray(body[key]) ? body[key] : String(body[key]).split(",");
+      me[key] = list.map((v) => String(v).trim().slice(0, 200)).filter(Boolean).slice(0, 50);
+    }
+    await me.save();
+    return res.json({ msg: "Profile saved", profile: myProfileOf(me) });
+  } catch (err) {
+    logger.error(err);
+    return res.status(500).json({ msg: "Something went wrong" });
+  }
+}
+
 async function addCart(req, res) {
   try {
     const user = await Users.findById(req.user.id);
@@ -290,4 +348,6 @@ export {
   getAllUsers,
   register,
   setUserStatus,
+  getMyProfile,
+  updateMyProfile,
 };

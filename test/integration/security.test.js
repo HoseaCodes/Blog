@@ -239,3 +239,49 @@ describe("Security: routes that were wrongly blocked or open", () => {
     expect(tries[5]).toBe(429);
   });
 });
+
+describe("Own profile: /api/user/me", () => {
+  test("needs sign-in", async () => {
+    expect((await api().get("/api/user/me")).status).toBe(401);
+    expect((await api().put("/api/user/me").send({ name: "X" })).status).toBe(401);
+  });
+
+  test("reads and saves only your own profile, only the profile fields", async () => {
+    const mine = await seedUser({ name: "Mine", email: "me@example.com" });
+    const other = await seedUser({ name: "Other" });
+
+    const token = as({ email: "me@example.com" });
+    const got = await api().get("/api/user/me").set("Authorization", token);
+    expect(got.status).toBe(200);
+    expect(got.body.profile.name).toBe("Mine");
+    expect(got.body.profile.password).toBeUndefined();
+
+    const res = await api().put("/api/user/me").set("Authorization", token).send({
+      name: "  New Name ",
+      title: "Engineer",
+      skills: ["React", " Node ", ""],
+      websites: "a.com, b.com",
+      role: 1,
+      email: "evil@example.com",
+      status: "APPROVED",
+      password: "hijack",
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.profile).toMatchObject({ name: "New Name", title: "Engineer", skills: ["React", "Node"], websites: ["a.com", "b.com"] });
+
+    const after = await Users.findById(mine._id).lean();
+    expect(after).toMatchObject({ name: "New Name", role: 0, email: "me@example.com", password: "x" });
+    expect((await Users.findById(other._id).lean()).name).toBe("Other");
+  });
+
+  test("rejects an empty name; a first sign-in already has a profile", async () => {
+    await seedUser({ email: "named@example.com" });
+    let token = as({ email: "named@example.com" });
+    expect((await api().put("/api/user/me").set("Authorization", token).send({ name: "  " })).status).toBe(400);
+
+    token = as({ email: "nobody@example.com" });
+    const fresh = await api().get("/api/user/me").set("Authorization", token);
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.profile.email).toBe("nobody@example.com");
+  });
+});

@@ -92,6 +92,11 @@ const stripMarkdown = (md = "") =>
     .replace(/\s{2,}/g, " ")
     .trim();
 
+// A 44-byte WAV with no samples: played inside the Listen tap to unlock the
+// <audio> element so Safari lets it play the premium MP3 that arrives later.
+// Same fix as the article page (MainContainer.jsx).
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=";
+
 const ListenButton = ({ text }) => {
   const globalState = useContext(GlobalState);
   const [token] = globalState.token;
@@ -105,6 +110,7 @@ const ListenButton = ({ text }) => {
   const audioRef = useRef(null); // <audio> for OpenAI MP3
   const audioUrlRef = useRef(null); // blob URL for cleanup
   const utteranceRef = useRef(null); // Web Speech utterance
+  const primedAudioRef = useRef(null); // <audio> unlocked inside the Listen tap
 
   const speech = stripMarkdown(text);
 
@@ -155,7 +161,11 @@ const ListenButton = ({ text }) => {
       );
       const url = URL.createObjectURL(res.data);
       audioUrlRef.current = url;
-      const audio = new Audio(url);
+      // Reuse the element unlocked during the tap; a fresh one would be
+      // refused by Safari this long after the gesture.
+      const audio = primedAudioRef.current || new Audio();
+      primedAudioRef.current = null;
+      audio.src = url;
       audioRef.current = audio;
       audio.onended = () => {
         setPlaying(false);
@@ -204,6 +214,15 @@ const ListenButton = ({ text }) => {
     }
     // Fresh play
     if (isLoggedIn && token) {
+      // Safari only starts speech or audio during a tap, and silently drops
+      // what starts later. The premium request takes ~2s, so whichever voice
+      // ends up playing would start too late. Unlock both now, in the tap.
+      const primed = new Audio(SILENT_WAV);
+      primed.play().catch(() => {});
+      primedAudioRef.current = primed;
+      if (window.speechSynthesis) {
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(" "));
+      }
       playOpenAIVoice();
     } else {
       playWebSpeechFallback();

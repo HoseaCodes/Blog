@@ -214,10 +214,11 @@ const AnalyticsTag = styled.div`
   margin-top: 1rem;
 `;
 
-function PublishSuccess({ article, onClose }) {
+// `path` is the article's public address, e.g. /blog/my-post (from the editor).
+function PublishSuccess({ article, path, onClose, onViewAnalytics }) {
   const [copied, setCopied] = useState(false);
-  
-  const articleUrl = `${window.location.origin}/article/${article.article_id || article.id}`;
+
+  const articleUrl = `${window.location.origin}${path || '/blog'}`;
   
   const copyToClipboard = () => {
     navigator.clipboard.writeText(articleUrl);
@@ -322,7 +323,7 @@ function PublishSuccess({ article, onClose }) {
           </ActionButton>
           
           <ActionButton
-            onClick={() => window.location.href = `/analytics/article/${article.article_id || article.id}`}
+            onClick={() => (onViewAnalytics ? onViewAnalytics() : onClose())}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
           >
@@ -331,7 +332,7 @@ function PublishSuccess({ article, onClose }) {
           </ActionButton>
           
           <ActionButton
-            onClick={() => window.location.href = '/create'}
+            onClick={() => { window.location.href = '/admin/blog/new'; }}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
           >

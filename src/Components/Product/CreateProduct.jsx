@@ -81,11 +81,11 @@ function CreateProduct() {
     }
 
     const handleDestory = async e => {
-      e.preventDefault;
+      e.preventDefault();
         try {
             if (!isAdmin) return alert("You're not an admin")
             setLoading(true)
-            await axios.post('/api/destroy', { public_id: images.id }, {
+            await axios.post('/api/destory', { public_id: images.id || images.public_id }, {
                 headers: { Authorization: token }
 
             })

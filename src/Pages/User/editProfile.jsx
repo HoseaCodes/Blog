@@ -1,292 +1,140 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { GlobalState } from '../../GlobalState';
-import Loading from '../../Loading';
 import { useHistory } from 'react-router-dom';
 import axios from 'axios';
-import NavBar from '../../Components/NavBar/NavBar';
-import Footer from '../../Components/Footer/Footer';
 
-// const initialState = {
-//     name: '',
-//     email: '',
-//     title: '',
-//     phone: '',
-//     location: '',
-//     avatar: {},
-//     work: [],
-//     education: [],
-//     skills: [],
-//     socialMedia: [],
-//     websites: []
-// }
+const TEXT_FIELDS = [
+    { name: 'name', label: 'Name', required: true },
+    { name: 'title', label: 'Title' },
+    { name: 'phone', label: 'Phone number' },
+    { name: 'location', label: 'Location' },
+];
+const LIST_FIELDS = [
+    { name: 'skills', label: 'Skills' },
+    { name: 'websites', label: 'Websites' },
+    { name: 'socialMedia', label: 'Social media' },
+    { name: 'work', label: 'Work' },
+    { name: 'education', label: 'Education' },
+];
+
+const asText = (v) => (Array.isArray(v) ? v.join(', ') : v || '');
+
+// Form state is plain text; lists are comma-separated and split on save.
+const toForm = (src = {}) => {
+    const form = { aboutMe: src.aboutMe || '' };
+    for (const f of TEXT_FIELDS) form[f.name] = src[f.name] || '';
+    for (const f of LIST_FIELDS) form[f.name] = asText(src[f.name]);
+    return form;
+};
 
 function Editprofile() {
     const state = useContext(GlobalState)
-    const [profile, setProfile] = useState()
-    const [avatar, setAvatar] = useState('')
-    // const [input, setInput] = useState('')
-    const [loading, setLoading] = useState(false)
-    const history = useHistory()
     const [user] = state.userAPI.user
+    const [token] = state.token
+    const history = useHistory()
+    const [form, setForm] = useState(() => toForm(user))
+    const [loading, setLoading] = useState(true)
+    const [saving, setSaving] = useState(false)
+    const [error, setError] = useState('')
 
-    const styleUpload = {
-        display: avatar ? "block" : "none"
-    }
-console.log(user)
-console.log(avatar)
-    const handleUpload = async e => {
-        e.preventDefault()
-        try {
-            const file = e.target.files[0]
-            if (!file) return alert("File not exist")
-            if (file.size > 1024 * 1024) return alert("Size too large")
-            if (file.type !== 'image/jpeg' && file.type !== 'image/png') return alert("File format is incorrect")
-
-            const formData = new FormData()
-            formData.append('file', file)
-
-            setLoading(true)
-
-            const res = await axios.post('/api/upload', formData, {
-                headers: { 'content-type': 'multipart/form-data' }
+    // The saved profile lives in the blog's own database.
+    useEffect(() => {
+        if (!token) return
+        let cancelled = false
+        axios.get('/api/user/me', { headers: { Authorization: token } })
+            .then(res => { if (!cancelled) setForm(toForm(res.data.profile)) })
+            .catch(err => {
+                if (cancelled) return
+                if (err.response?.status === 404) setError('There is no profile for this account yet.')
+                else setError('Could not load your profile.')
             })
-            setLoading(false)
-            setAvatar(res.data.result)
+            .finally(() => { if (!cancelled) setLoading(false) })
+        return () => { cancelled = true }
+    }, [token])
 
-        } catch (err) {
-            alert(err.response.data.msg)
-        }
+    const handleChange = e => {
+        const { name, value } = e.target
+        setForm(prev => ({ ...prev, [name]: value }))
     }
-
-    const handleDestory = async () => {
-        try {
-            setLoading(true)
-            await axios.post('/api/destroy', { public_id: avatar.public_id })
-            setLoading(false)
-            setAvatar('')
-            history.push('/profile')
-        } catch (err) {
-            alert(err.response.data.msg)
-        }
-    }
-
-    const handleChangeInput = e => {
-        const { name } = e.target
-        let { value } = e.target
-        if (name === 'skills' || name === 'websites' || name === 'work'
-        || name === 'education' || name === 'socialMedia') {
-          value = value.split(',')
-        }
-        setProfile({ ...profile, [name]: value })
-    }
-
 
     const handleSubmit = async e => {
-      console.log('clicks')
-      console.log('submit profile', ...profile, avatar)
-      e.preventDefault()
-      try {
-        console.log('submit profile', ...profile, avatar)
-        // if (!avatar) return alert("No Image Upload")
-        // await axios.put(`/api/user/${user._id}`, { ...profile, avatar })
-        // history.push('/profile')
-      } catch (err) {
-          console.log('error')
-          console.log(err)
-            alert(err)
+        e.preventDefault()
+        setError('')
+        setSaving(true)
+        try {
+            const body = { aboutMe: form.aboutMe }
+            for (const f of TEXT_FIELDS) body[f.name] = form[f.name]
+            for (const f of LIST_FIELDS) body[f.name] = form[f.name].split(',').map(s => s.trim()).filter(Boolean)
+            await axios.put('/api/user/me', body, { headers: { Authorization: token } })
+            history.push('/profile')
+        } catch (err) {
+            setError(err.response?.data?.msg || 'Could not save your profile.')
+            setSaving(false)
         }
     }
 
     return (
-        <>
-            <div className="create_article" >
-                <div className="container fluid col-md-12">
-                    <div id="signupbox" >
-                        <div className="panel panel-default">
-                            <div className="panel-heading">
-                                <div className="panel-title text-center"> Edit Profile</div>
-                            </div>
-                            <div className="panel-body" >
-                                <form onSubmit={handleSubmit} className="row g-3" >
-                                    <div className="col-md-6">
-                                        <div id="div_p_name" className="form-group required">
-                                            <label for="p_name" className="control-label col-md-4  requiredField">Title<span className="asteriskField">*</span> </label>
-                                            <div className="controls col-md-8 ">
-                                                <input className="input-md emailinput form-control mb" placeholder="Enter Your Title" type="text"
-                                                    name="title"
-                                                    required value={user.title}
-                                                    onChange={handleChangeInput}
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div id="div_p_name" className="form-group required">
-                                            <label for="p_name" className="control-label col-md-4  requiredField">Name<span className="asteriskField">*</span> </label>
-                                            <div className="controls col-md-8 ">
-                                                <input className="input-md emailinput form-control mb" placeholder="Enter Name" type="text"
-                                                    name="name"
-                                                    required value={user.name}
-                                                    onChange={handleChangeInput}
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="col-md-6">
-                                        <div id="div_p_id" className="form-group required">
-                                            <label for="p_id" className="control-label col-md-4  requiredField">Email<span className="asteriskField">*</span> </label>
-                                            <div className="controls col-md-8 ">
-                                                <input className="input-md emailinput form-control mb"
-                                                    name="email"
-                                                    required value={user.email}
-                                                    onChange={handleChangeInput}
-                                                    placeholder="Enter your email" type="text" />
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="col-md-6">
-                                        <div id="div_id_downloads" className="form-group required">
-                                            <label for="p_downloads" className="control-label col-md-4  requiredField">Phone Number<span className="asteriskField">*</span> </label>
-                                            <div className="controls col-md-8 ">
-                                                <input className="input-md emailinput form-control mb"
-                                                    name="phone"
-                                                    required value={user.phone}
-                                                    onChange={handleChangeInput}
-                                                    placeholder="Enter Phone Number" type="text" />
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div id="div_description" className="form-group required">
-                                            <label for="p_name" className="control-label col-md-4  requiredField">Skills<span className="asteriskField">*</span> </label>
-                                            <div className="controls col-md-8 ">
-                                              <label htmlFor="">Separate by comma</label>
-                                                <textarea className="mb"
-                                                    name="skills"
-                                                    value={user.skills}
-                                                    onChange={handleChangeInput}
-                                                    style={{ width: '100%' }}
-                                                    rows="5"
-                                                    cols="50"
-                                                ></textarea>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div id="div_description" className="form-group required">
-                                            <label for="p_name" className="control-label col-md-4  requiredField">Websites<span className="asteriskField">*</span> </label>
-                                            <div className="controls col-md-8 ">
-                                              <label htmlFor="">Separate by comma</label>
-                                                <textarea className="mb"
-                                                    name="websites"
-                                                    value={user.websites}
-                                                    onChange={handleChangeInput}
-                                                    style={{ width: '100%' }}
-                                                    rows="5"
-                                                    cols="50"
-                                                ></textarea>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div id="div_description" className="form-group required">
-                                            <label for="p_name" className="control-label col-md-4  requiredField">Social Media<span className="asteriskField">*</span> </label>
-                                            <div className="controls col-md-8 ">
-                                                <textarea className="mb"
-                                                    name="socialMedia"
-                                                    value={user.socialMedia}
-                                                    onChange={handleChangeInput}
-                                                    style={{ width: '100%' }}
-                                                    rows="5"
-                                                    cols="50"
-                                                ></textarea>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div id="div_id_downloads" className="form-group required">
-                                            <label for="p_downloads" className="control-label col-md-4  requiredField">Location<span className="asteriskField">*</span> </label>
-                                            <div className="controls col-md-8 ">
-                                                <input className="input-md emailinput form-control mb"
-                                                     name="location"
-                                                     value={user.location}
-                                                     onChange={handleChangeInput}
-                                                     placeholder="Enter City State" type="text" />
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div id="div_description" className="form-group required">
-                                            <label for="p_name" className="control-label col-md-4  requiredField">Work<span className="asteriskField">*</span> </label>
-                                            <div className="controls col-md-8 ">
-                                                <textarea className="mb"
-                                                    name="work"
-                                                    value={user.work}
-                                                    onChange={handleChangeInput}
-                                                    style={{ width: '100%' }}
-                                                    rows="5"
-                                                    cols="50"
-                                                ></textarea>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div id="div_description" className="form-group required">
-                                            <label for="p_name" className="control-label col-md-4  requiredField">Education<span className="asteriskField">*</span> </label>
-                                            <div className="controls col-md-8 ">
-                                                <textarea className="mb"
-                                                    name="education"
-                                                    value={user.education}
-                                                    onChange={handleChangeInput}
-                                                    style={{ width: '100%' }}
-                                                    rows="5"
-                                                    cols="50"
-                                                ></textarea>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div id="div_id_image" className="form-group required">
-                                            <label for="id_image" className="control-label col-md-4  requiredField">Avatar<span className="asteriskField">*</span> </label>
-                                            <div className="controls col-md-8 mb upload" >
-
-                                                <input className="input-md emailinput form-control mb"
-                                                    name="file" id="file_up"
-                                                    onChange={handleUpload}
-                                                    placeholder="Enter Project Id" type="file" />
-
-                                                {
-                                                    loading ?
-                                                        <div id="file_img"><Loading /></div>
-                                                        :
-                                                        <div id="file_img" style={styleUpload}>
-                                                            <img src={avatar ? avatar.url : ''} alt="" />
-                                                            <span onClick={handleDestory}>X</span>
-                                                        </div>
-
-                                                }
-
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <br />
+        <div className="create_article">
+            <div className="container fluid col-md-12">
+                <div className="panel panel-default">
+                    <div className="panel-heading">
+                        <div className="panel-title text-center">Edit Profile</div>
+                    </div>
+                    <div className="panel-body">
+                        {error && <p role="alert" style={{ color: '#f87171' }}>{error}</p>}
+                        <form onSubmit={handleSubmit} className="row g-3" aria-busy={loading}>
+                            {TEXT_FIELDS.map(f => (
+                                <div className="col-md-6" key={f.name}>
                                     <div className="form-group">
-                                        <div className="mauto maxwidth col-md-12 text-center d-flex justify-content-center">
-                                            <br />
-                                            <button className="btn btn-info btn-md">Update Profile</button>
-                                            <button className="btn btn-danger btn-md" type="reset"><a href="/blog">Cancel</a> </button>
-                                        </div>
+                                        <label htmlFor={`p_${f.name}`} className="control-label">
+                                            {f.label}{f.required && <span className="asteriskField">*</span>}
+                                        </label>
+                                        <input id={`p_${f.name}`} className="input-md form-control mb" type="text"
+                                            name={f.name} value={form[f.name]} onChange={handleChange}
+                                            required={!!f.required} disabled={loading} />
                                     </div>
-                                </form>
+                                </div>
+                            ))}
+                            <div className="col-md-6">
+                                <div className="form-group">
+                                    <label htmlFor="p_email" className="control-label">Email</label>
+                                    <input id="p_email" className="input-md form-control mb" type="email"
+                                        value={user.email || ''} readOnly disabled />
+                                    <small>Your sign-in email can't be changed here.</small>
+                                </div>
                             </div>
-                        </div>
+                            <div className="col-md-12">
+                                <div className="form-group">
+                                    <label htmlFor="p_aboutMe" className="control-label">About me</label>
+                                    <textarea id="p_aboutMe" className="mb" name="aboutMe" rows="4"
+                                        style={{ width: '100%' }} value={form.aboutMe}
+                                        onChange={handleChange} disabled={loading} />
+                                </div>
+                            </div>
+                            {LIST_FIELDS.map(f => (
+                                <div className="col-md-6" key={f.name}>
+                                    <div className="form-group">
+                                        <label htmlFor={`p_${f.name}`} className="control-label">
+                                            {f.label} <small>(separate with commas)</small>
+                                        </label>
+                                        <textarea id={`p_${f.name}`} className="mb" name={f.name} rows="3"
+                                            style={{ width: '100%' }} value={form[f.name]}
+                                            onChange={handleChange} disabled={loading} />
+                                    </div>
+                                </div>
+                            ))}
+                            <div className="col-md-12">
+                                <button className="btn btn-primary btn-md" type="submit" disabled={loading || saving}>
+                                    {saving ? 'Saving…' : 'Save profile'}
+                                </button>{' '}
+                                <button className="btn btn-secondary btn-md" type="button"
+                                    onClick={() => history.push('/profile')}>Cancel</button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             </div>
-            <hr style={{ background: 'rgb(235,183,65)', width: '100%' }} />
-        </>
+        </div>
     )
 }
 

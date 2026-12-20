@@ -1,4 +1,5 @@
-import React, { useContext } from "react";
+import React, { useContext, useEffect, useState } from "react";
+import axios from "axios";
 import "./main.css";
 import "./profile.css";
 import { GlobalState } from "../../GlobalState";
@@ -6,9 +7,19 @@ import { Link } from "react-router-dom";
 
 const Profile = () => {
   const state = useContext(GlobalState);
-  const [user] = state.userAPI.user;
-
-  console.log(user);
+  const [signedIn] = state.userAPI.user;
+  const [token] = state.token;
+  // What the reader saved on /profile/edit, over the sign-in account.
+  const [saved, setSaved] = useState(null);
+  useEffect(() => {
+    if (!token) return;
+    axios
+      .get("/api/user/me", { headers: { Authorization: token } })
+      .then((res) => setSaved(res.data.profile))
+      .catch(() => {});
+  }, [token]);
+  const user = { ...signedIn, ...(saved || {}), name: saved?.name || signedIn.name || "" };
+  const skills = Array.isArray(user.skills) ? user.skills : [];
   return (
     <>
       <div className="container">
@@ -26,6 +37,9 @@ const Profile = () => {
                   user.name.slice(1).toLowerCase()}
               </h4>
               <p className="text-muted">@webdesigner {user.username}</p>
+              <Link to="/profile/edit" className="btn btn-primary btn-xs mb-2 mr-2">
+                Edit profile
+              </Link>
 
               <button
                 type="button"
@@ -38,7 +52,7 @@ const Profile = () => {
               <div className="text-left mt-3">
                 <h4 className="font-13 text-uppercase">About Me :</h4>
                 <p className="text-muted font-13 mb-3">
-                  {user.bio}
+                  {user.aboutMe || user.bio}
                   Hi I'm Johnathn Deo,has been the industry's standard dummy
                   text ever since the 1500s, when an unknown printer took a
                   galley of type.
@@ -175,7 +189,7 @@ const Profile = () => {
                 Everyone realizes why a new common language would be desirable
               </p>
 
-              {user.skills.map(skill => {
+              {skills.map(skill => {
                 return (
                   <div className="mt-2  pt-1">
                     <h6 className="text-uppercase">

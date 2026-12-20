@@ -301,6 +301,15 @@ const buildDraftPayload = (article) => ({
   metaDescription: article.publishing?.seo?.metaDescription || '',
   canonicalUrl: article.publishing?.seo?.canonicalUrl || '',
   draft: true,
+  // A scheduled article keeps its schedule on every save; the server's
+  // scheduler makes it live at that time and sends the newsletter if ticked.
+  ...(article.status === 'scheduled' && article.scheduledAt
+    ? {
+        scheduled: true,
+        scheduledDateTime: moment(article.scheduledAt).toISOString(),
+        notifySubscribers: Boolean(article.publishing?.platforms?.newsletter?.enabled),
+      }
+    : {}),
   ...paywallPayload(article),
 });
 
@@ -514,6 +523,7 @@ function EnterpriseCreateArticle() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [showSuccessPage, setShowSuccessPage] = useState(false);
+  const [publishedPath, setPublishedPath] = useState('');
 
   // Performance state - FIXED to properly update
   const [performanceScore, setPerformanceScore] = useState({
@@ -663,8 +673,9 @@ function EnterpriseCreateArticle() {
       const ok = res.data?.success || res.data?.msg;
       if (ok) {
         setAutoSaveError(false);
-        // Save Draft takes a live article off the site (draft: true).
-        if (article.status !== 'draft') updateArticle({ status: 'draft' });
+        // Save Draft takes a live article off the site (draft: true). A
+        // scheduled article stays scheduled: the schedule isn't in this body.
+        if (article.status === 'published') updateArticle({ status: 'draft' });
         notify({ type: 'success', message: 'Draft saved successfully!' });
       }
     } catch (error) {
@@ -736,6 +747,7 @@ function EnterpriseCreateArticle() {
         linkedin: linkedinEnabled,
         linkedinIntro: linkedinEnabled ? linkedinIntroText : null,
         notifySubscribers,
+        scheduled: false,
         ...paywallPayload(article),
       };
 
@@ -757,14 +769,19 @@ function EnterpriseCreateArticle() {
         mongoIdRef.current = newId;
         setMongoId(newId);
       }
+      // The slug the article now lives at: the server makes its own on
+      // create; an update stores the one sent.
+      const liveSlug = (!id && res.data?.article?.slug) || publishData.slug;
 
       const ok = res.data?.success || res.data?.msg;
       if (ok) {
         updateArticle({
           status: 'published',
           publishedAt: moment(),
+          slug: liveSlug,
           article_id: res.data.article?.article_id || article.id
         });
+        setPublishedPath(`/blog/${encodeURIComponent(liveSlug || mongoIdRef.current || '')}`);
         lastSavedJson.current = JSON.stringify(buildDraftPayload(article));
         setLastSaved(moment());
         notify({ type: 'success', message: 'Article published successfully!' });
@@ -840,18 +857,32 @@ function EnterpriseCreateArticle() {
       return;
     }
 
+    const when = moment(scheduledDate);
+    if (!when.isValid() || when.isBefore(moment())) {
+      notify({ type: 'error', message: 'Pick a time in the future.' });
+      return false;
+    }
+    if (article.status === 'published') {
+      notify({ type: 'error', message: 'This article is already live.' });
+      return false;
+    }
+
+    setIsAutoSaving(true);
     try {
-      updateArticle({
-        status: 'scheduled',
-        scheduledAt: moment(scheduledDate)
-      });
-      
-      notify({ type: 'success', message: 'Article scheduled successfully!' });
+      // Saved as a draft with a schedule; the server's scheduler makes it
+      // live at that time (checked every 5 minutes).
+      await persistDraft({ ...article, status: 'scheduled', scheduledAt: when });
+      updateArticle({ status: 'scheduled', scheduledAt: when });
+      notify({ type: 'success', message: `Scheduled for ${when.format('MMM D [at] h:mm A')}.` });
+      return true;
     } catch (error) {
       console.error('Schedule failed:', error);
-      notify({ type: 'error', message: 'Failed to schedule: ' + error.message });
+      notify({ type: 'error', message: 'Failed to schedule: ' + (error.response?.data?.msg || error.message) });
+      return false;
+    } finally {
+      setIsAutoSaving(false);
     }
-  }, [article, notify, updateArticle]);
+  }, [article, notify, updateArticle, persistDraft]);
 
   // FIXED: Calculate performance scores with proper error handling and rate limiting
   const calculatePerformance = useCallback(async () => {
@@ -1113,7 +1144,17 @@ function EnterpriseCreateArticle() {
   // Show success page after publishing
   if (showSuccessPage) {
     console.log('Rendering PublishSuccess page with article:', article);
-    return <PublishSuccess article={article} onClose={() => setShowSuccessPage(false)} />;
+    return (
+      <PublishSuccess
+        article={article}
+        path={publishedPath}
+        onClose={() => setShowSuccessPage(false)}
+        onViewAnalytics={() => {
+          setShowSuccessPage(false);
+          setActiveTab('analytics');
+        }}
+      />
+    );
   }
 
   console.log('Rendering main editor, showSuccessPage:', showSuccessPage);
@@ -1415,8 +1456,8 @@ function EnterpriseCreateArticle() {
                     setShowPublishModal(false);
                   }}
                   onSchedule={async (date) => {
-                    await handleSchedule(date);
-                    setShowPublishModal(false);
+                    // Stay open on a refused time so the message is seen.
+                    if (await handleSchedule(date)) setShowPublishModal(false);
                   }}
                   onPostToLinkedIn={handlePostToLinkedIn}
                   mongoId={mongoId}

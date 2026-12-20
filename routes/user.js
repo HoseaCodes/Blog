@@ -10,6 +10,8 @@ import {
   register,
   setUserStatus,
   ownAccountOrAdmin,
+  getMyProfile,
+  updateMyProfile,
 } from '../controllers/user.js';
 const router = express.Router();
 
@@ -24,6 +26,11 @@ router.get('/history', auth, history);
 router.get('/admin/all', auth, isAdmin, getAllUsers);
 
 router.patch('/:id/status', auth, isAdmin, setUserStatus);
+
+// The signed-in reader's own profile (before /:id so "me" isn't an id).
+router.route('/me')
+    .get(auth, getMyProfile)
+    .put(auth, updateMyProfile)
 
 // Your own account, or any account for an admin.
 router.route('/:id')

@@ -1,7 +1,7 @@
 import React, { useContext } from "react";
 import { Link } from "react-router-dom";
 import styled from "styled-components";
-import { GlobalState } from "../../GlobalState";
+import { GlobalState, useLoaded } from "../../GlobalState";
 
 /* ------------------------------------------------------------------
    Styled components
@@ -388,6 +388,7 @@ function ProjectHighlight() {
   // Card copy comes off the project document now (was a local SHOWCASE const
   // duplicated here and in Pages/Projects/Projects.jsx).
   const state = useContext(GlobalState);
+  useLoaded("projectsAPI");
   const [projects] = state?.projectsAPI?.projects || [[]];
 
   const showcase = (projects || []).map((p) => ({

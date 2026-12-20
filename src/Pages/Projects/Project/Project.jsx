@@ -1,7 +1,7 @@
 import React, { useEffect, useContext } from "react";
 import { useParams, Redirect, Link } from "react-router-dom";
 import { StyledHr } from "../../../Layout/Hr/styledHr";
-import { GlobalState } from "../../../GlobalState";
+import { GlobalState, useLoaded } from "../../../GlobalState";
 import "./Project.css";
 // import Carousel from "../../../Components/Carousel/Carousel";
 import AnimatedImage from "../../../Components/Animation/Image/AnimatedImage";
@@ -26,6 +26,7 @@ const ProjectItem = () => {
   const isNumericParam = Number.isInteger(numericParam) && `${numericParam}` === rawParam;
 
   const state = useContext(GlobalState);
+  useLoaded("projectsAPI");
   const [projects] = state?.projectsAPI?.projects || [[]];
   // `loading` separates the empty first render from a finished fetch that
   // simply has no record for this slug — the second is a real 404.

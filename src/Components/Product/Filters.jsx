@@ -1,9 +1,10 @@
 import React, { useContext } from 'react';
 
-import { GlobalState } from '../../GlobalState';
+import { GlobalState, useLoaded } from '../../GlobalState';
 
 function Filters() {
     const state = useContext(GlobalState)
+    useLoaded("productsAPI")
     const [products, setProducts] = state.productsAPI.products
     const [categories] = state.productsAPI.categories
     const [category, setCategory] = state.productsAPI.category

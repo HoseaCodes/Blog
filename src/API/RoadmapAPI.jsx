@@ -26,8 +26,12 @@ function RoadmapAPI() {
   const [callback, setCallback] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Admin-only data: fetched once the roadmap page asks (useLoaded).
+  const [wanted, setWanted] = useState(false);
+  const load = useCallback(() => setWanted(true), []);
 
   useEffect(() => {
+    if (!wanted) return;
     let cancelled = false;
 
     const getRoadmap = async () => {
@@ -64,7 +68,7 @@ function RoadmapAPI() {
     return () => {
       cancelled = true;
     };
-  }, [callback]);
+  }, [wanted, callback]);
 
   // Re-fetch after a write. Stable identity so it can sit in a dep array.
   const refresh = useCallback(() => setCallback((c) => !c), []);
@@ -78,6 +82,7 @@ function RoadmapAPI() {
     loading: [loading, setLoading],
     error: [error, setError],
     refresh,
+    load,
   };
 }
 

@@ -11,7 +11,7 @@ import {
   FiExternalLink,
   FiCopy,
 } from "react-icons/fi";
-import { GlobalState } from "../../GlobalState";
+import { GlobalState, useLoaded } from "../../GlobalState";
 
 const POSTS_PER_PAGE = 12;
 
@@ -497,6 +497,7 @@ const formatPrice = (price) => {
 
 const AdminArt = () => {
   const state = useContext(GlobalState);
+  useLoaded("productsAPI");
   const [products] = state.productsAPI.products;
   const [callback, setCallback] = state.productsAPI.callback || [false, () => {}];
   const [token] = state.token;

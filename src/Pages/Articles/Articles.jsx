@@ -2,7 +2,7 @@ import React, { useState, useContext, useEffect } from "react";
 import { motion } from "framer-motion";
 import styled, { css, keyframes } from "styled-components";
 import axios from "axios";
-import { GlobalState } from "../../GlobalState";
+import { GlobalState, useLoaded } from "../../GlobalState";
 import {
   FiUsers,
   FiGlobe,
@@ -1318,24 +1318,25 @@ function EnterpriseTechGuide() {
     middle2: null,
     latest: [],
   });
-  const [loading, setLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const postsPerPage = 4;
 
   const state = useContext(GlobalState);
+  useLoaded("articlesAPI");
   const [articles] = state?.articlesAPI?.articles || [[]];
+  const [articlesLoaded] = state?.articlesAPI?.loaded || [true];
+  const loading = !articlesLoaded;
 
   // Hero + "The Latest" derivation. Picks aren't obvious — `main`/`middle1`/
   // `middle2` come from the most-populated CATEGORIES (by article count, not
   // likes), then the most-liked article within each. See docs/BLOG_HERO_LOGIC.md
   // before changing the selection rules.
   useEffect(() => {
-    const fetchMostLikedArticle = async () => {
+    // Built from the shared article list (no second download).
+    const pickHeroArticles = () => {
       try {
-        setLoading(true);
-        const response = await axios.get("/api/articles");
-        if (response.data.articles && response.data.articles.length > 0) {
-          const allArticles = response.data.articles.filter(
+        if (articles && articles.length > 0) {
+          const allArticles = articles.filter(
             (a) => !a.draft && !a.archived
           );
           const sorted = [...allArticles].sort(
@@ -1389,13 +1390,11 @@ function EnterpriseTechGuide() {
           setHbrArticles({ main, middle1, middle2, latest: latestArticles });
         }
       } catch (error) {
-        console.error("Error fetching articles:", error);
-      } finally {
-        setLoading(false);
+        console.error("Error picking hero articles:", error);
       }
     };
-    fetchMostLikedArticle();
-  }, []);
+    pickHeroArticles();
+  }, [articles]);
 
   // Same rule as the article page: 238 words a minute. Members articles in
   // the list carry only a preview, plus the full article's wordCount.

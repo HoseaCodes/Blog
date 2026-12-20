@@ -2,8 +2,8 @@ import React, { useContext, useState, useEffect } from 'react';
 import { useParams, useHistory, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import styled from 'styled-components';
-import { GlobalState } from '../../../GlobalState';
-import moment from 'moment-timezone';
+import { GlobalState, useLoaded } from '../../../GlobalState';
+import moment from 'moment';
 import axios from 'axios';
 import { trackArticleView } from '../../../Utils/articleAnalytics';
 import SideBar from '../../../Components/NavBar/SideBar';
@@ -97,6 +97,7 @@ const Notice = styled.div`
 const ArticleItem = () => {
   const params = useParams();
   const state = useContext(GlobalState);
+  useLoaded("articlesAPI");
   const [isLoggedIn] = state.userAPI.isLoggedIn;
   const [isAdmin] = state.userAPI.isAdmin;
   const [authLoading] = state.userAPI.loading;

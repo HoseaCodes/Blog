@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import styled from "styled-components";
 import { 
@@ -448,6 +448,11 @@ function MediaLibrary({ article, updateArticle, mediaAPI, onInserted }) {
   const [uploadProgress, setUploadProgress] = useState([]);
 
   const [mediaLibrary] = mediaAPI?.mediaLibrary || [[]];
+  // The library is fetched the first time this panel opens.
+  const loadMedia = mediaAPI?.load;
+  useEffect(() => {
+    if (loadMedia) loadMedia();
+  }, [loadMedia]);
   const mediaFiles = (mediaLibrary || []).map(cloudinaryResourceToMedia);
 
   const fileInputRef = useRef();

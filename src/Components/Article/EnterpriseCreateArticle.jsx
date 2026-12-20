@@ -971,15 +971,10 @@ function EnterpriseCreateArticle() {
 
       console.log('Performance calculated:', newPerformanceScore);
 
+      // Shown in the header only. Writing it back into the article changed
+      // article.metadata, which re-ran this every 10 s for as long as the
+      // editor was open (two SEO API calls each time).
       setPerformanceScore(newPerformanceScore);
-
-      // Update article with SEO score
-      updateArticle({
-        metadata: {
-          ...article.metadata,
-          seoScore: newPerformanceScore.seo
-        }
-      });
 
     } catch (error) {
       console.error('Performance calculation failed:', error);
@@ -992,7 +987,13 @@ function EnterpriseCreateArticle() {
         technical: 30
       });
     }
-  }, [article, seoAPI, updateArticle]);
+  }, [article, seoAPI]);
+
+  // The latest calculatePerformance, so the timer below doesn't restart
+  // whenever its identity changes (seoAPI is rebuilt each time the shared
+  // provider re-renders, including after every SEO call).
+  const calculatePerformanceRef = useRef(calculatePerformance);
+  calculatePerformanceRef.current = calculatePerformance;
 
   // Performance calculation effect with longer debouncing (10 seconds)
   useEffect(() => {
@@ -1003,8 +1004,8 @@ function EnterpriseCreateArticle() {
     // Only calculate if we have meaningful content
     if (article.content?.length > 50) {
       performanceTimer.current = setTimeout(() => {
-        calculatePerformance();
-      }, 10000); // 10 second debounce to reduce API calls
+        calculatePerformanceRef.current();
+      }, 10000); // 10 seconds after the text stops changing
     }
 
     return () => {
@@ -1012,7 +1013,7 @@ function EnterpriseCreateArticle() {
         clearTimeout(performanceTimer.current);
       }
     };
-  }, [article.title, article.content, article.description, article.metadata, calculatePerformance]);
+  }, [article.title, article.content, article.description, article.metadata]);
 
   // AI Assistant handler with proper text capture
   const handleAIAssistantOpen = () => {

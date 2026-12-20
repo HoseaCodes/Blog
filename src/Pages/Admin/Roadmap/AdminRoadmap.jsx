@@ -1,6 +1,6 @@
 import React, { useContext, useMemo, useState, useCallback } from "react";
 import styled from "styled-components";
-import { GlobalState } from "../../../GlobalState";
+import { GlobalState, useLoaded } from "../../../GlobalState";
 import { apiLocal } from "../../../lib/stormGate";
 import RoadmapDetail from "./RoadmapDetail";
 import { CurriculumForm, ProgramForm, AlternativeForm } from "./RoadmapForms";
@@ -398,6 +398,7 @@ const EmptyChart = styled.div`
 
 const AdminRoadmap = () => {
   const state = useContext(GlobalState);
+  useLoaded("roadmapAPI");
   const api = state.roadmapAPI;
 
   const [curricula] = api.curricula;

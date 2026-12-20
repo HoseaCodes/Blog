@@ -4,7 +4,7 @@ import "./Articles.css";
 import BtnRender from "../../Components/Article/BtnRender";
 // import VisibilityIcon from '@material-ui/icons/Visibility';
 import { AiFillEye } from "react-icons/ai";
-import moment from "moment-timezone";
+import moment from "moment";
 
 const ArticleItem = props => {
   const {

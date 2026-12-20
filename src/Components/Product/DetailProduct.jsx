@@ -3,7 +3,7 @@ import React, { useContext, useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 
 import RelatedProducts from './RelatedProducts';
-import { GlobalState } from '../../GlobalState';
+import { GlobalState, useLoaded } from '../../GlobalState';
 import './DetailProduct.css';
 import NavBar from '../../Components/NavBar/NavBar';
 import Footer from '../../Components/Footer/Footer';
@@ -11,6 +11,7 @@ import Footer from '../../Components/Footer/Footer';
 const DetailProduct = () => {
     const params = useParams()
     const state = useContext(GlobalState)
+    useLoaded("productsAPI")
     const [products] = state.productsAPI.products
     const addCart = state.userAPI.addCart
     const [detailProduct, setdetailProduct] = useState([])

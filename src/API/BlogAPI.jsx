@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 
 /**
@@ -11,10 +11,14 @@ function BlogAPI(token) {
     const [versions, setVersions] = useState([]);
     const [loading, setLoading] = useState(false);
     const [callback, setCallback] = useState(false);
+    // The drafts and scheduled lists are admin-only: fetched only when a page
+    // asks (useLoaded), not for every signed-in reader on every page.
+    const [wanted, setWanted] = useState(false);
+    const load = useCallback(() => setWanted(true), []);
 
     // Get all drafts
     useEffect(() => {
-        if (token) {
+        if (wanted && token) {
             const getDrafts = async () => {
                 setLoading(true);
                 try {
@@ -30,11 +34,11 @@ function BlogAPI(token) {
             };
             getDrafts();
         }
-    }, [token, callback]);
+    }, [wanted, token, callback]);
 
     // Get scheduled posts
     useEffect(() => {
-        if (token) {
+        if (wanted && token) {
             const getScheduled = async () => {
                 try {
                     const res = await axios.get('/api/blog/scheduled', {
@@ -47,7 +51,7 @@ function BlogAPI(token) {
             };
             getScheduled();
         }
-    }, [token, callback]);
+    }, [wanted, token, callback]);
 
     // Create or update draft
     const saveDraft = async (articleData) => {
@@ -166,6 +170,7 @@ function BlogAPI(token) {
     };
 
     return {
+        load,
         drafts: [drafts, setDrafts],
         scheduled: [scheduled, setScheduled],
         versions: [versions, setVersions],

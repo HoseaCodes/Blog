@@ -1,5 +1,5 @@
 import React, { useContext } from "react";
-import { GlobalState } from "../../GlobalState";
+import { GlobalState, useLoaded } from "../../GlobalState";
 import styled from "styled-components";
 
 // The three newest published articles (the list endpoint only returns
@@ -299,6 +299,7 @@ const FooterCTA = styled.a`
 
 const RecentArticles = () => {
   const state = useContext(GlobalState);
+  useLoaded("articlesAPI");
   const [articles] = state.articlesAPI.articles;
   const latest = [...(articles || [])]
     .filter((a) => !a.draft && !a.archived)

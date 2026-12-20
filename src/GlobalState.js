@@ -11,11 +11,9 @@ import ArticlesAPI from './API/ArticlesAPI';
 import GithubAPI from './API/GithubAPI';
 import UserAPI from "./API/UserAPI";
 import KayneWestAPI from "./API/KanyeWestAPI";
-import JokeAPI from "./API/JokeAPI";
 import BlogAPI from "./API/BlogAPI";
 import MediaAPI from "./API/MediaAPI";
 import CollaborationAPI from "./API/CollaborationAPI";
-import AnalyticsAPI from "./API/AnalyticsAPI";
 import SEOAPI from "./API/SEOAPI";
 import AIAPI from "./API/AIAPI";
 import CommentsAPI from "./API/CommentsAPI";
@@ -27,6 +25,19 @@ import Notification from "./Components/Notification/Notification";
 import { useCookies } from "react-cookie";
 
 export const GlobalState = createContext();
+
+// Data that only some pages need (articles, products, projects, roadmap,
+// GitHub, Kanye) is fetched the first time a page asks for it, not on every
+// page load. Call this in the component that reads it.
+export function useLoaded(name) {
+  const state = useContext(GlobalState);
+  const api = state?.[name];
+  const load = api?.load;
+  useEffect(() => {
+    if (load) load();
+  }, [load]);
+  return api;
+}
 
 export const DataProvider = ({ children }) => {
   const [token, setToken] = useState(false);
@@ -61,17 +72,14 @@ export const DataProvider = ({ children }) => {
     userAPI: UserAPI(token),
     githubAPI: GithubAPI(),
     kayneWestAPI: KayneWestAPI(),
-    jokeAPI: JokeAPI(),
     // Enterprise Blog APIs
     blogAPI: BlogAPI(token),
     mediaAPI: MediaAPI(token),
     collaborationAPI,
-    analyticsAPI: AnalyticsAPI(token),
     seoAPI: SEOAPI(token),
     aiAPI: AIAPI(token),
     dispatch
   };
-  ProductsAPI();
   return (
     <GlobalState.Provider value={state}>
       <div className={"notification-wrapper"}>

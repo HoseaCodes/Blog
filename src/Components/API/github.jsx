@@ -1,8 +1,9 @@
 import React, {useContext} from 'react'
-import { GlobalState } from '../../GlobalState'
+import { GlobalState, useLoaded } from '../../GlobalState'
 
 const Github = () => {
     const state = useContext(GlobalState)
+    useLoaded("githubAPI")
     const [githubData, setGithubData] = state.githubAPI.githubData
     const [repoData, setRepoData] = state.githubAPI.repoData
     const [searchTerm, setSearchTerm] = state.githubAPI.searchTerm

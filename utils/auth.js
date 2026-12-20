@@ -29,8 +29,16 @@ async function fetchStormGateMe(authHeader, id) {
 // Mirror Storm-Gate users into the blog DB so this app's collections
 // (articles, points, etc.) have a Users row to reference. Matches by email
 // because the Storm-Gate id won't match any legacy blog _id.
+// The row only needs creating once, so each email is synced at most every
+// 10 minutes per server instead of on every request.
+const SYNC_TTL_MS = 10 * 60 * 1000;
+const syncedAt = new Map(); // email -> time of last sync
+
 async function syncBlogUser(tok) {
   if (!tok?.email) return;
+  const last = syncedAt.get(tok.email);
+  if (last && Date.now() - last < SYNC_TTL_MS) return;
+  if (syncedAt.size > 5000) syncedAt.clear();
 
   await Users.findOneAndUpdate(
     { email: tok.email },
@@ -45,6 +53,7 @@ async function syncBlogUser(tok) {
     },
     { upsert: true, setDefaultsOnInsert: true }
   );
+  syncedAt.set(tok.email, Date.now());
 }
 
 // The Storm-Gate issuer and its JWKS endpoint. Env-overridable so tests can
@@ -58,6 +67,10 @@ const STORM_GATE_JWKS_URI =
   process.env.STORM_GATE_JWKS_URI || `${STORM_GATE_ISSUER}/.well-known/jwks.json`;
 
 const auth = (req, res, next) => {
+  // Several routers can run auth on one request; the first run did the work.
+  if (req._authedWith && req._authedWith === req.headers.authorization && req.user) {
+    return next();
+  }
   if (!stormGateAuth) {
     stormGateAuth = createRequireAuth({
       jwksUri: STORM_GATE_JWKS_URI,
@@ -77,6 +90,7 @@ const auth = (req, res, next) => {
       console.error("[auth] Storm-Gate /me lookup failed:", e.message);
     }
 
+    req._authedWith = req.headers.authorization;
     syncBlogUser(req.user)
       .catch((e) => console.error("[syncBlogUser]", e.message))
       .finally(() => next());

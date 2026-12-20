@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 
 /**
@@ -11,6 +11,9 @@ function MediaAPI(token) {
     const [selectedFolder, setSelectedFolder] = useState('all');
     const [uploadProgress, setUploadProgress] = useState(0);
     const [loading, setLoading] = useState(false);
+    // Admin-only: fetched once the media library panel opens.
+    const [wanted, setWanted] = useState(false);
+    const load = useCallback(() => setWanted(true), []);
     const [callback, setCallback] = useState(false);
 
     // Get media library
@@ -19,7 +22,7 @@ function MediaAPI(token) {
     // media router, so every later /api route requires auth. Without the header
     // this 401'd and the editor's media library was always empty.
     useEffect(() => {
-        if (!token) return;
+        if (!wanted || !token) return;
         const getMedia = async () => {
             setLoading(true);
             try {
@@ -36,7 +39,7 @@ function MediaAPI(token) {
             }
         };
         getMedia();
-    }, [callback, selectedFolder, token]);
+    }, [wanted, callback, selectedFolder, token]);
 
     // Upload single file
     const uploadFile = async (file, folder = 'blog') => {
@@ -157,6 +160,7 @@ function MediaAPI(token) {
     };
 
     return {
+        load,
         mediaLibrary: [mediaLibrary, setMediaLibrary],
         folders: [folders, setFolders],
         selectedFolder: [selectedFolder, setSelectedFolder],

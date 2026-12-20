@@ -1,13 +1,14 @@
 import React, { useContext, useState } from 'react';
 
 import Loading from '../Loading/Loading'
-import { GlobalState } from '../../GlobalState';
+import { GlobalState, useLoaded } from '../../GlobalState';
 import './Products.css';
 
 // Load additional Products for pagination
 const LoadMore = () => {
 
     const state = useContext(GlobalState)
+    useLoaded("productsAPI")
     const [page, setPage] = state.productsAPI.page
     const [result] = state.productsAPI.result
     const [loading] = useState(false)

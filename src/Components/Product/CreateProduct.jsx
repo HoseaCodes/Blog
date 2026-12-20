@@ -5,7 +5,7 @@ import axios from 'axios';
 import { useHistory, useParams } from 'react-router-dom';
 
 import Loading from '../Loading/Loading';
-import { GlobalState } from '../../GlobalState';
+import { GlobalState, useLoaded } from '../../GlobalState';
 import './CreateProduct.css';
 
 const initialState = {
@@ -22,6 +22,7 @@ const initialState = {
 
 function CreateProduct() {
     const state = useContext(GlobalState)
+    useLoaded("productsAPI")
     const [product, setProduct] = useState(initialState)
     const [token] = state.token
     const [images, setImages] = useState(false)

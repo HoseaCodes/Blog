@@ -1,11 +1,12 @@
 import React, {useContext, useState} from 'react';
 import './Masonry.css';
-import { GlobalState } from '../../GlobalState';
+import { GlobalState, useLoaded } from '../../GlobalState';
 import ProLoader from '../Loading/ProLoader';
 import axios from 'axios'
 
 const Masonry = () => {
   const state = useContext(GlobalState)
+  useLoaded("productsAPI")
   const [products, setProducts] = state.productsAPI.products
   const [isAdmin] = state.userAPI.isAdmin
   const [token] = state.token

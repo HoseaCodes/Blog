@@ -1,8 +1,8 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import styled from 'styled-components';
-import moment from 'moment-timezone';
-import { GlobalState } from '../../GlobalState';
+import moment from 'moment';
+import { GlobalState, useLoaded } from '../../GlobalState';
 import SideBar from '../../Components/NavBar/SideBar';
 import MainContainer from '../../Components/Article/MainContainer';
 import RightColumn from '../../Components/Article/RightColumn';
@@ -74,6 +74,7 @@ const noop = () => {};
 
 const LivePreview = () => {
   const state = useContext(GlobalState);
+  useLoaded("articlesAPI");
   const [user] = state.userAPI.user;
   const [loadedArticles] = state.articlesAPI.articles;
   // Related posts spread this; it is undefined until the list loads.

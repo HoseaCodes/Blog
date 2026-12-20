@@ -2,7 +2,7 @@ import React, { useState, useContext, useEffect, useMemo } from "react";
 import { Link, useHistory } from "react-router-dom";
 import styled from "styled-components";
 import axios from "axios";
-import moment from "moment-timezone";
+import moment from "moment";
 import {
   FiUpload,
   FiTrash2,
@@ -12,7 +12,7 @@ import {
   FiX,
   FiImage,
 } from "react-icons/fi";
-import { GlobalState } from "../../GlobalState";
+import { GlobalState, useLoaded } from "../../GlobalState";
 
 /* ------------------------------------------------------------------
    Styled components
@@ -498,6 +498,7 @@ const LoadingState = styled.div`
 
 const UploadList = () => {
   const state = useContext(GlobalState);
+  useLoaded("productsAPI");
   const [products] = state.productsAPI.products;
   const [token] = state.token;
   const [isAdmin] = state.userAPI.isAdmin;

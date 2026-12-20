@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import styled from "styled-components";
 import axios from "axios";
-import { GlobalState } from "../../GlobalState";
+import { GlobalState, useLoaded } from "../../GlobalState";
 import {
   FiFileText,
   FiUsers,
@@ -334,6 +334,8 @@ const usd = new Intl.NumberFormat("en-US", {
 
 const AdminOverview = () => {
   const state = useContext(GlobalState);
+  useLoaded("articlesAPI");
+  useLoaded("productsAPI");
   const [user] = state.userAPI.user;
   const [articles] = state.articlesAPI.articles;
   const [products] = state.productsAPI.products;

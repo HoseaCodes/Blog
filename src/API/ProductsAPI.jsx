@@ -1,7 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios'
 
 function ProductsAPI() {
+    // Fetched once a page asks for it (useLoaded in GlobalState).
+    const [wanted, setWanted] = useState(false)
+    const load = useCallback(() => setWanted(true), [])
     const [products, setProducts] = useState([])
     const [callback, setCallback] = useState(false)
     const [category, setCategory] = useState('')
@@ -13,13 +16,12 @@ function ProductsAPI() {
     const [error, setError] = useState(null)
 
     useEffect(() => {
+        if (!wanted) return
         const getProducts = async () => {
             setLoading(true)
             setError(null)
             try {
                 const res = await axios.get(`/api/products?limit=${page * 9}&${sort}&title[regex]=${search}`)
-                console.log(res.data.products, 'from front-end api products')
-                console.log(res.data.location, 'pulled location')
                 setProducts(res.data.products)
                 setResult(res.data.result)
             } catch (err) {
@@ -32,7 +34,7 @@ function ProductsAPI() {
             }
         }
         getProducts()
-    }, [callback, category, sort, search, page])
+    }, [wanted, callback, category, sort, search, page])
 
     return {
         products: [products, setProducts],
@@ -43,7 +45,8 @@ function ProductsAPI() {
         page: [page, setPage],
         result: [result, setResult],
         loading: [loading, setLoading],
-        error: [error, setError]
+        error: [error, setError],
+        load,
     }
 
 

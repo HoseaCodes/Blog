@@ -1,6 +1,6 @@
 import React, { useState, useContext, useEffect, useCallback } from "react";
 import styled from "styled-components";
-import moment from "moment-timezone";
+import moment from "moment";
 import { GlobalState, useNotification } from "../../GlobalState";
 import { apiLocal, apiStormGate, auth, friendlyAuthError } from "../../lib/stormGate";
 

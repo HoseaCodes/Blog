@@ -1,7 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios'
 
 function ProjectsAPI() {
+    // Fetched once a page asks for it (useLoaded in GlobalState).
+    const [wanted, setWanted] = useState(false)
+    const load = useCallback(() => setWanted(true), [])
     const [projects, setProjects] = useState([])
     const [result, setResult] = useState(0)
     const [callback, setCallback] = useState(false)
@@ -11,6 +14,7 @@ function ProjectsAPI() {
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
+        if (!wanted) return
         let cancelled = false
         const getProjects = async () => {
             setLoading(true)
@@ -33,13 +37,14 @@ function ProjectsAPI() {
         }
         getProjects()
         return () => { cancelled = true }
-    }, [callback])
+    }, [wanted, callback])
 
     return {
         projects: [projects, setProjects],
         result: [result, setResult],
         callback: [callback, setCallback],
         loading: [loading, setLoading],
+        load,
     }
 
 }

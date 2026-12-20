@@ -1,8 +1,9 @@
 import React, {useContext} from 'react'
-import { GlobalState } from '../../GlobalState'
+import { GlobalState, useLoaded } from '../../GlobalState'
 
 const KanyeWest = () => {
     const state = useContext(GlobalState)
+    useLoaded("kayneWestAPI")
     const [kayneWestData] = state.kayneWestAPI.kayneWestData
     const [fetchData] = state.kayneWestAPI.kayneWestData
 

@@ -7,11 +7,12 @@ import LoadMore from './LoadMore'
 import Masonry from 'react-masonry-css'
 import Loading from '../Loading/ProLoader';
 import ProductItem from './ProductItem';
-import { GlobalState } from '../../GlobalState';
+import { GlobalState, useLoaded } from '../../GlobalState';
 import './Products.css';
 
 const Products = () => {
     const state = useContext(GlobalState)
+    useLoaded("productsAPI")
     const [products, setProducts] = state.productsAPI.products
     const [isAdmin] = state.userAPI.isAdmin
     const [token] = state.token

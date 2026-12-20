@@ -622,46 +622,25 @@ const RightColumn = ({ user, articles, viewComment, setViewComment }) => {
       const getComments = async () => {
         try {
           const res = await axios.get(`/api/articles/${param.id}/comments`);
-          const filteredComments = res.data.comments.filter((comment) => 
-            comment.blog === param.id
-          );
-          setComments({ comments: filteredComments });
-          
-          await axios.put(`/api/articles/${param.id}`, {
-            comments: filteredComments,
-          }, {
-            headers: { Authorization: token },
-          });
+          // The server returns only this article's comments.
+          setComments({ comments: res.data.comments || [] });
         } catch (err) {
           console.error('Error fetching comments:', err);
         }
       };
       getComments();
     }
-  }, [param.id, comment, token]);
+  }, [param.id]);
 
   const postComment = async () => {
     if (!comment.trim()) return;
     
     try {
-      await axios.post(`/api/articles/${param.id}/comments`, {
-        postId: param.id,
-        comment,
-        user,
-      });
+      await axios.post(`/api/articles/${param.id}/comments`, { comment },
+        token ? { headers: { Authorization: token } } : undefined);
       
       const res = await axios.get(`/api/articles/${param.id}/comments`);
-      const filteredComments = res.data.comments.filter((comment) => 
-        comment.blog === param.id
-      );
-      setComments({ comments: filteredComments });
-
-      await axios.put(`/api/articles/${param.id}`, {
-        comments: filteredComments,
-      }, {
-        headers: { Authorization: token },
-      });
-      
+      setComments({ comments: res.data.comments || [] });
       setComment("");
     } catch (error) {
       console.error('Error posting comment:', error);

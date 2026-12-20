@@ -585,8 +585,6 @@ async function updateArticleComment(req, res) {
     const { article_id, post_id, comment, markdown, user_id, date_created } =
       req.body;
 
-    const originalBody = req.body;
-
     await Comments.findOneAndUpdate(
       { _id: req.params.id },
       {
@@ -599,9 +597,8 @@ async function updateArticleComment(req, res) {
       }
     );
 
-    const preparedLog = `Changing the following: ${originalBody} to ${req.body} for the comment ${title}`;
     res.clearCookie("comments-cache");
-    logger.info(preparedLog);
+    logger.info(`Updated comment ${req.params.id}`);
 
     res.json({ msg: "Updated a comment" });
   } catch (err) {
@@ -630,7 +627,9 @@ async function updateArticle(req, res) {
 
     res.clearCookie("articles-cache");
 
-    if (comments) {
+    // Readers' sidebars used to sync { comments } here; that copy is now
+    // ignored unless an admin sends it (comments live in their own collection).
+    if (comments && admin) {
       await Articles.findOneAndUpdate(
         { _id: req.params.id },
         {

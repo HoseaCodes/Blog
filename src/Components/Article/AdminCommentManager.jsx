@@ -133,7 +133,9 @@ function AdminCommentManager({ articleId, token }) {
     setLoading(true);
     setError("");
     try {
-      const res = await axios.get(`/api/articles/${articleId}/comments`);
+      const res = await axios.get(`/api/articles/${articleId}/comments`, {
+        headers: { Authorization: token },
+      });
       // The endpoint returns ALL comments; scope to this article (same
       // pattern as RightColumn — `blog` is the ObjectId ref).
       const scoped = (res.data?.comments || []).filter(

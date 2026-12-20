@@ -1,8 +1,36 @@
+import mongoose from "mongoose";
 import Users from "../models/user.js";
 import Payments from "../models/payment.js";
 import Logger from "../utils/logger.js";
 import { cache } from "../utils/cache.js";
-const logger = new Logger("articles");
+const logger = new Logger("users");
+
+const isAdminRole = (role) => role === 1 || role === "admin";
+const normEmail = (e) => String(e || "").trim().toLowerCase();
+
+// Profile fields a user may change about themselves. Never role, status,
+// email, password, tokens or the LinkedIn connection.
+const PROFILE_FIELDS = ["name", "username", "aboutMe", "avatar", "title", "socialMediaHandles", "projects"];
+
+// Route guard for /api/user/:id. Storm-Gate ids differ from local Users ids,
+// so "your own account" is matched by the signed-in email.
+async function ownAccountOrAdmin(req, res, next) {
+  try {
+    const target = mongoose.isValidObjectId(req.params.id)
+      ? await Users.findById(req.params.id)
+      : null;
+    if (!target) return res.status(404).json({ msg: "User not found" });
+    const mine = !!req.user?.email && normEmail(target.email) === normEmail(req.user.email);
+    if (!mine && !isAdminRole(req.user?.role)) {
+      return res.status(403).json({ msg: "You can only change your own account" });
+    }
+    req.targetUser = target;
+    return next();
+  } catch (err) {
+    logger.error(err);
+    return res.status(500).json({ msg: "Something went wrong" });
+  }
+}
 
 async function addCart(req, res) {
   try {
@@ -61,7 +89,7 @@ async function updateProfile(req, res) {
       ...rest
     } = originalBody;
 
-    const originalUser = await Users.findOne({ _id: req.params.id });
+    const originalUser = req.targetUser;
 
     if (notifications) {
       const existingNotificationsArticle = originalUser.notifications.filter(
@@ -149,12 +177,13 @@ async function updateProfile(req, res) {
       );
     }
 
-    await Users.findOneAndUpdate(
-      { _id: req.params.id },
-      {
-        ...rest,
-      }
-    );
+    const profile = {};
+    for (const key of PROFILE_FIELDS) {
+      if (rest[key] !== undefined) profile[key] = rest[key];
+    }
+    if (Object.keys(profile).length) {
+      await Users.findOneAndUpdate({ _id: req.params.id }, profile, { runValidators: true });
+    }
 
     res.clearCookie("users-cache");
     res.clearCookie("user-cache");
@@ -167,10 +196,7 @@ async function updateProfile(req, res) {
   }
 }
 
-// TEMP: no server-side auth. The /admin/users page gates access client-side
-// using the role returned from Storm-Gate's /me. Anyone who can reach this
-// endpoint (including unauthenticated) can dump every user. Lock down before
-// deploying publicly — re-add auth middleware + a real admin check.
+// Admin only (auth + authAdmin in routes/user.js).
 async function getAllUsers(req, res) {
   try {
     const users = await Users.find({}, "-password -resetPasswordToken -resetPasswordExpire")
@@ -256,6 +282,7 @@ async function deleteProfile(req, res) {
 }
 
 export {
+  ownAccountOrAdmin,
   updateProfile,
   deleteProfile,
   addCart,

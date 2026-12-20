@@ -5,7 +5,6 @@ import {
   getPayments,
   createPayment,
 } from '../controllers/payment.js';
-import {nodecache} from '../utils/cache.js';
 
 const router = express.Router();
 
@@ -13,7 +12,7 @@ router.route('/payment')
     .post(auth, createPayment)
 
 router.route('/payment/:id')
-    .get(auth, authAdmin, nodecache, getPayments)
+    .get(auth, authAdmin, getPayments)
 
 
 export default router;

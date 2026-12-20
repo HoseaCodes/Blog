@@ -187,6 +187,7 @@ const SideBar = ({ user, article }) => {
   const param = useParams();
   const state = useContext(GlobalState);
   const [isAdmin] = state.userAPI.isAdmin;
+  const [token] = state.token;
 
   // Initialize states based on user data
   useEffect(() => {
@@ -214,7 +215,7 @@ const SideBar = ({ user, article }) => {
     try {
       await axios.put(`/api/user/${user._id}`, {
         savedArticles: [article._id],
-      });
+      }, { headers: { Authorization: token } });
       setSavedArticleState(!savedArticleState);
       
       // Show success feedback
@@ -237,7 +238,7 @@ const SideBar = ({ user, article }) => {
     try {
       await axios.put(`/api/user/${user._id}`, {
         notifications: [article._id],
-      });
+      }, { headers: { Authorization: token } });
       setNotifications(!notifications);
       
       // Show success feedback

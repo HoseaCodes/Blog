@@ -146,3 +146,30 @@ describe("Articles API", () => {
     });
   });
 });
+
+describe("Editor save sequence: a new article saved more than once", () => {
+  test("create returns the database id, and later saves update that article", async () => {
+    mockStormGateMe({ role: 1 });
+    const token = bearerToken();
+    const body = buildArticle({ draft: true });
+
+    const created = await api().post("/api/articles").set("Authorization", token).send(body);
+    expect(created.status).toBe(200);
+    const id = created.body.article._id;
+    expect(id).toMatch(/^[0-9a-f]{24}$/);
+
+    // Creating the same article again is still refused (that was the bug's
+    // symptom), so the editor must update by id instead.
+    const again = await api().post("/api/articles").set("Authorization", token).send(body);
+    expect(again.status).toBe(400);
+
+    const updated = await api()
+      .put(`/api/articles/${id}`)
+      .set("Authorization", token)
+      .send({ ...body, markdown: "Second save.", draft: false });
+    expect(updated.status).toBe(200);
+    const after = await Articles.findById(id).lean();
+    expect(after).toMatchObject({ markdown: "Second save.", draft: false });
+    expect(await Articles.countDocuments({ article_id: body.article_id })).toBe(1);
+  });
+});

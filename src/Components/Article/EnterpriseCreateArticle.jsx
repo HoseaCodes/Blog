@@ -271,17 +271,38 @@ const StatusDot = styled.div`
       case 'review': return '#5bb39e';
       case 'approved': return '#5bb39e';
       case 'scheduled': return '#5bb39e';
+      case 'published': return '#4ade80';
       default: return '#a3acb2';
     }
   }};
 `;
 
+// Live = not a draft and not archived (the same rule as the public site;
+// most live articles don't have `published: true`).
 const STATUS_FROM_BE = (be) => {
   if (be.archived) return "draft";
-  if (be.published) return "published";
+  if (be.published || be.draft === false) return "published";
   if (be.scheduled) return "scheduled";
   return "draft";
 };
+
+// The draft body the API expects; shared by Save Draft and autosave.
+const buildDraftPayload = (article) => ({
+  article_id: article.id,
+  title: article.title || 'Untitled',
+  subtitle: article.subtitle || '',
+  description: article.description || '',
+  markdown: article.content || '',
+  slug: article.slug || article.id,
+  images: article.media?.featuredImage || { url: "https://i.imgur.com/19i5Whc.png" },
+  categories: article.metadata?.category ? [article.metadata.category] : [],
+  tags: article.metadata?.tags || [],
+  metaTitle: article.publishing?.seo?.metaTitle || '',
+  metaDescription: article.publishing?.seo?.metaDescription || '',
+  canonicalUrl: article.publishing?.seo?.canonicalUrl || '',
+  draft: true,
+  ...paywallPayload(article),
+});
 
 // Access settings as the API expects them (price in cents).
 const paywallPayload = (article) => ({
@@ -488,7 +509,8 @@ function EnterpriseCreateArticle() {
   const [aiAssistantOpen, setAiAssistantOpen] = useState(false);
   const [selectedText, setSelectedText] = useState("");
   const [isAutoSaving, setIsAutoSaving] = useState(false);
-  const [lastSaved, setLastSaved] = useState(moment());
+  const [lastSaved, setLastSaved] = useState(null);
+  const [autoSaveError, setAutoSaveError] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [showSuccessPage, setShowSuccessPage] = useState(false);
@@ -512,43 +534,65 @@ function EnterpriseCreateArticle() {
     setSelectedText(text);
   }, []);
 
-  // Auto-save functionality
+  // ----- Saving -----
+  // mongoId lives in a ref too: a save that finishes mid-closure must make
+  // the next save an update, not a second create.
+  const mongoIdRef = useRef(null);
+  const saveInFlight = useRef(null);
+  const lastSavedJson = useRef(null);
+  useEffect(() => { mongoIdRef.current = mongoId; }, [mongoId]);
+
+  // Saves the draft body: creates the article the first time, updates it
+  // after. One save at a time.
+  const persistDraft = useCallback(async (current) => {
+    if (saveInFlight.current) {
+      try { await saveInFlight.current; } catch { /* the next save retries */ }
+    }
+    const payload = buildDraftPayload(current);
+    const run = (async () => {
+      const id = mongoIdRef.current;
+      const res = id
+        ? await axios.put(`/api/articles/${id}`, payload, { headers: { Authorization: token } })
+        : await axios.post('/api/articles', payload, { headers: { Authorization: token } });
+      const newId = res.data?.article?._id;
+      if (!id && newId) {
+        mongoIdRef.current = newId;
+        setMongoId(newId);
+      }
+      lastSavedJson.current = JSON.stringify(payload);
+      setLastSaved(moment());
+      return res;
+    })();
+    saveInFlight.current = run;
+    try {
+      return await run;
+    } finally {
+      if (saveInFlight.current === run) saveInFlight.current = null;
+    }
+  }, [token]);
+
+  const isDirty = lastSavedJson.current !== JSON.stringify(buildDraftPayload(article));
+  // Autosave only touches drafts: saving a live article as a draft would
+  // unpublish it, and saving it live would publish half-finished edits.
+  const canAutoSave = article.status !== 'published' && article.status !== 'scheduled';
+
   const handleAutoSave = useCallback(async () => {
     if (!article.title && !article.content) return;
-    
+    if (!canAutoSave || saveInFlight.current) return;
+    if (lastSavedJson.current === JSON.stringify(buildDraftPayload(article))) return;
     setIsAutoSaving(true);
     try {
-      // Save draft using your existing articlesAPI
-      const draftData = {
-        article_id: article.id,
-        title: article.title || 'Untitled',
-        subtitle: article.subtitle || '',
-        description: article.description || '',
-        markdown: article.content || '',
-        slug: article.slug || article.id,
-        images: article.media?.featuredImage || { url: "https://i.imgur.com/19i5Whc.png" },
-        categories: article.metadata?.category ? [article.metadata.category] : [],
-        tags: article.metadata?.tags || [],
-        metaTitle: article.publishing?.seo?.metaTitle || '',
-        metaDescription: article.publishing?.seo?.metaDescription || '',
-        canonicalUrl: article.publishing?.seo?.canonicalUrl || '',
-        draft: true,
-        ...paywallPayload(article)
-      };
-
-      console.log('Auto-saving draft:', draftData);
-      
-      // Use your existing pattern for saving
-      // This would use your createArticle endpoint
-      setLastSaved(moment());
+      await persistDraft(article);
+      setAutoSaveError(false);
     } catch (error) {
       console.error('Auto-save failed:', error);
+      setAutoSaveError(true);
     } finally {
       setIsAutoSaving(false);
     }
-  }, [article]);
+  }, [article, canAutoSave, persistDraft]);
 
-  // Auto-save effect
+  // Autosave 30s after the last change.
   useEffect(() => {
     clearTimeout(autoSaveRef.current);
     autoSaveRef.current = setTimeout(() => {
@@ -557,6 +601,17 @@ function EnterpriseCreateArticle() {
 
     return () => clearTimeout(autoSaveRef.current);
   }, [article.title, article.content, article.description, handleAutoSave]);
+
+  // Warn before closing the tab with unsaved changes.
+  useEffect(() => {
+    if (!isDirty || (!article.title && !article.content)) return undefined;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty, article.title, article.content]);
 
   useEffect(() => {
     if (!editId) return;
@@ -569,8 +624,12 @@ function EnterpriseCreateArticle() {
         if (cancelled) return;
         const be = res.data?.article;
         if (!be) throw new Error("Article not found");
-        setArticle(beArticleToEditorShape(be));
+        const loaded = beArticleToEditorShape(be);
+        setArticle(loaded);
         setMongoId(be._id);
+        // What the server has now, so opening an article isn't a change.
+        lastSavedJson.current = JSON.stringify(buildDraftPayload(loaded));
+        if (be.updatedAt) setLastSaved(moment(be.updatedAt));
       } catch (err) {
         if (cancelled) return;
         console.error("Failed to load article for editing:", err);
@@ -600,34 +659,12 @@ function EnterpriseCreateArticle() {
 
     setIsAutoSaving(true);
     try {
-      const draftData = {
-        article_id: article.id,
-        title: article.title || 'Untitled',
-        subtitle: article.subtitle || '',
-        description: article.description || '',
-        markdown: article.content || '',
-        slug: article.slug || article.id,
-        images: article.media?.featuredImage || { url: "https://i.imgur.com/19i5Whc.png" },
-        categories: article.metadata?.category ? [article.metadata.category] : [],
-        tags: article.metadata?.tags || [],
-        metaTitle: article.publishing?.seo?.metaTitle || '',
-        metaDescription: article.publishing?.seo?.metaDescription || '',
-        canonicalUrl: article.publishing?.seo?.canonicalUrl || '',
-        draft: true,
-        ...paywallPayload(article)
-      };
-
-      const res = mongoId
-        ? await axios.put(`/api/articles/${mongoId}`, draftData, {
-            headers: { Authorization: token }
-          })
-        : await axios.post('/api/articles', draftData, {
-            headers: { Authorization: token }
-          });
-
+      const res = await persistDraft(article);
       const ok = res.data?.success || res.data?.msg;
       if (ok) {
-        setLastSaved(moment());
+        setAutoSaveError(false);
+        // Save Draft takes a live article off the site (draft: true).
+        if (article.status !== 'draft') updateArticle({ status: 'draft' });
         notify({ type: 'success', message: 'Draft saved successfully!' });
       }
     } catch (error) {
@@ -636,7 +673,7 @@ function EnterpriseCreateArticle() {
     } finally {
       setIsAutoSaving(false);
     }
-  }, [article, token, notify, mongoId]);
+  }, [article, notify, persistDraft, updateArticle]);
 
   // Publish article
   const handlePublish = useCallback(async (publishOpts = {}) => {
@@ -702,15 +739,24 @@ function EnterpriseCreateArticle() {
         ...paywallPayload(article),
       };
 
-      const res = mongoId
-        ? await axios.put(`/api/articles/${mongoId}`, publishData, {
+      // Let an autosave finish first, so a new article is updated rather
+      // than created twice.
+      if (saveInFlight.current) {
+        try { await saveInFlight.current; } catch { /* publish below decides */ }
+      }
+      const id = mongoIdRef.current;
+      const res = id
+        ? await axios.put(`/api/articles/${id}`, publishData, {
             headers: { Authorization: token }
           })
         : await axios.post('/api/articles', publishData, {
             headers: { Authorization: token }
           });
-
-      console.log('Publish response:', res.data);
+      const newId = res.data?.article?._id;
+      if (!id && newId) {
+        mongoIdRef.current = newId;
+        setMongoId(newId);
+      }
 
       const ok = res.data?.success || res.data?.msg;
       if (ok) {
@@ -719,6 +765,8 @@ function EnterpriseCreateArticle() {
           publishedAt: moment(),
           article_id: res.data.article?.article_id || article.id
         });
+        lastSavedJson.current = JSON.stringify(buildDraftPayload(article));
+        setLastSaved(moment());
         notify({ type: 'success', message: 'Article published successfully!' });
 
         // Surface LinkedIn cross-post result if it was attempted.
@@ -1082,7 +1130,15 @@ function EnterpriseCreateArticle() {
         <StatusIndicator>
           <StatusDot status={article.status} />
           {article.status.charAt(0).toUpperCase() + article.status.slice(1)}
-          {isAutoSaving ? " • Saving..." : ` • Saved ${lastSaved.fromNow()}`}
+          {isAutoSaving
+            ? " • Saving..."
+            : autoSaveError
+              ? " • Autosave failed: save manually"
+              : isDirty && (article.title || article.content)
+                ? (canAutoSave ? " • Unsaved changes" : " • Unsaved changes (live: save or publish to keep them)")
+                : lastSaved
+                  ? ` • Saved ${lastSaved.fromNow()}`
+                  : " • Not saved yet"}
           {performanceScore.seo > 0 && (
             <span style={{ marginLeft: '0.5rem', opacity: 0.7 }}>
               • SEO: {performanceScore.seo}/100

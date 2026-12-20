@@ -413,14 +413,6 @@ function SEOAnalyzer({ article, updateArticle, performanceScore, seoAPI }) {
   const CACHE_DURATION_MS = 300000;
   const AUTO_ANALYZE_DELAY_MS = 45000;
 
-  // Content fingerprint for caching
-  const contentFingerprint = useMemo(() => {
-    const title = (article.title || '').trim();
-    const content = (article.content || '').trim();
-    const description = (article.description || '').trim();
-    const combined = `${title}|${content.length}|${description}`;
-    return btoa(combined).substring(0, 20);
-  }, [article.title, article.content, article.description]);
 
   // Calculate dynamic SEO breakdown scores
   const seoScores = useMemo(() => {

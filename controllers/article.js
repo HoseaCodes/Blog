@@ -456,6 +456,7 @@ async function createArticle(req, res) {
       success: true,
       msg: "Created a new article",
       article: {
+        _id: savedArticle._id,
         article_id: savedArticle.article_id || savedArticle._id,
         title: savedArticle.title,
         slug: savedArticle.slug,

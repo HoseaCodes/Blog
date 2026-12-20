@@ -14,11 +14,15 @@ import {
   optimizeImageSEO
 } from '../controllers/seo.js';
 import auth from '../utils/auth.js';
+import authAdmin from '../utils/authAdmin.js';
 
 const router = express.Router();
 
 // All SEO routes require authentication
-router.use(auth);
+// The editor's SEO tools (paid AI calls): admin only.
+// Path-scoped: this router is mounted at /api, so a no-path router.use would
+// also run on requests bound for every later router.
+router.use('/seo', auth, authAdmin);
 
 router.route('/seo/analyze')
   .post(analyzeSEO);

@@ -157,6 +157,8 @@ app.use('/api', aiRouter);
 app.use('/api', aiArtRouter);
 app.use('/api', pointsRouter);
 app.use('/api', ttsRouter);
+// Unknown /api paths: a JSON 404 rather than the SPA's index.html.
+app.use('/api', (req, res) => res.status(404).json({ msg: 'Not found' }));
 
 // Crawler-facing routes (must be at site root, not /api). These carry no
 // dependency on the build/ folder, so they live with the API app. The SPA

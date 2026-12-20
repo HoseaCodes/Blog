@@ -7,20 +7,21 @@ import {
   deleteProject
 } from '../controllers/project.js';
 import auth from '../utils/auth.js';
+import authAdmin from '../utils/authAdmin.js';
 
 const router = express.Router();
 
 // Reads are public — the /project grid and /project/:id detail page are part
-// of the public site. Writes require a JWT, matching routes/articles.js.
+// of the public site. Writes are admin only, matching routes/articles.js.
 router
   .route("/projects")
   .get(getProjects)
-  .post(auth, createProject);
+  .post(auth, authAdmin, createProject);
 
 router
   .route("/projects/:id")
   .get(getProjectById)
-  .put(auth, updateProject)
-  .delete(auth, deleteProject);
+  .put(auth, authAdmin, updateProject)
+  .delete(auth, authAdmin, deleteProject);
 
 export default router;

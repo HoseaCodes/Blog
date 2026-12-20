@@ -8,8 +8,10 @@ import {
 
 const router = express.Router();
 
+// The old shop checkout. Its PayPal button is disabled and this endpoint
+// never verified the payment with PayPal, so it is closed.
 router.route('/payment')
-    .post(auth, createPayment)
+    .post((req, res) => res.status(410).json({ msg: 'This checkout is no longer available.' }))
 
 router.route('/payment/:id')
     .get(auth, authAdmin, getPayments)

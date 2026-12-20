@@ -13,11 +13,15 @@ import {
   getActivityFeed
 } from '../controllers/collaboration.js';
 import auth from '../utils/auth.js';
+import authAdmin from '../utils/authAdmin.js';
 
 const router = express.Router();
 
 // All collaboration routes require authentication
-router.use(auth);
+// The editor's collaboration panel: admin only.
+// Path-scoped: this router is mounted at /api, so a no-path router.use would
+// also run on requests bound for every later router.
+router.use('/collaboration', auth, authAdmin);
 
 // Reviews
 router.route('/collaboration/reviews')

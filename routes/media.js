@@ -8,24 +8,22 @@ import {
   getMediaStats
 } from '../controllers/media.js';
 import auth from '../utils/auth.js';
+import authAdmin from '../utils/authAdmin.js';
 
 const router = express.Router();
 
-// Debug middleware to log all requests to this router
-router.use((req, res, next) => {
-  console.log(`[MEDIA ROUTER] ${req.method} ${req.path}`);
-  next();
-});
+// Path-scoped: this router is mounted at /api, so a no-path router.use would
+// also run on requests bound for every later router.
+// The media library is the editor's: admin only, the search included (it
+// passes the query to Cloudinary's search).
+router.use('/media', auth, authAdmin);
 
-// Public routes
 router.route('/media/library')
   .get(getMediaLibrary);
 
 router.route('/media/search')
   .get(searchMedia);
 
-// Protected routes
-router.use(auth);
 
 // Note: Media upload is handled by /api/upload route (see routes/upload.js)
 // Use the existing upload endpoint for uploading media files

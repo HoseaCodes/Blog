@@ -178,3 +178,64 @@ describe("Security: comments", () => {
     expect(JSON.stringify(after.comments || [])).not.toContain("injected");
   });
 });
+
+describe("Security: admin-only tools", () => {
+  const adminOnly = [
+    ["post", "/api/ai/generate"],
+    ["post", "/api/seo/analyze"],
+    ["get", "/api/collaboration/reviews"],
+    ["get", "/api/media/library"],
+    ["get", "/api/media/search?query=x"],
+    ["get", "/api/analytics/performance"],
+    ["get", "/api/blog/drafts"],
+    ["post", "/api/allImages"],
+    ["post", "/api/upload"],
+    ["post", "/api/destory"],
+    ["post", "/api/projects"],
+  ];
+
+  test.each(adminOnly)("%s %s: 401 signed out, 403 for a signed-in non-admin", async (method, path) => {
+    expect((await api()[method](path).send({})).status).toBe(401);
+    expect((await api()[method](path).set("Authorization", as()).send({})).status).toBe(403);
+  });
+
+  test("an admin gets past the gate (empty AI request is a 400, not 401/403)", async () => {
+    const res = await api().post("/api/ai/generate").set("Authorization", as({ role: 1 })).send({});
+    expect(res.status).toBe(400);
+  });
+
+  test("editing and deleting projects is admin only; reading stays public", async () => {
+    const id = "64b000000000000000000000";
+    expect((await api().put(`/api/projects/${id}`).set("Authorization", as()).send({ title: "x" })).status).toBe(403);
+    expect((await api().delete(`/api/projects/${id}`).set("Authorization", as())).status).toBe(403);
+    expect((await api().get("/api/projects")).status).toBe(200);
+  });
+});
+
+describe("Security: routes that were wrongly blocked or open", () => {
+  test("public point packs and the PayPal config load without signing in", async () => {
+    expect((await api().get("/api/points/packs")).status).toBe(200);
+    expect((await api().get("/api/ai-art/paypal-config")).status).toBe(200);
+  });
+
+  test("the old unverified shop checkout is closed", async () => {
+    const res = await api().post("/api/payment").set("Authorization", as()).send({ paymentID: "PAY-FAKE" });
+    expect(res.status).toBe(410);
+  });
+
+  test("unknown /api paths are a JSON 404", async () => {
+    const res = await api().get("/api/does-not-exist");
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ msg: "Not found" });
+  });
+
+  test("AI art previews are limited per user per day", async () => {
+    const token = as({ email: "artist@example.com" });
+    const tries = [];
+    for (let i = 0; i < 6; i++) {
+      tries.push((await api().post("/api/ai-art/preview").set("Authorization", token).send({ provider: "nope" })).status);
+    }
+    expect(tries.slice(0, 5)).toEqual([400, 400, 400, 400, 400]);
+    expect(tries[5]).toBe(429);
+  });
+});

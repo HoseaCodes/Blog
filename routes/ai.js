@@ -15,11 +15,15 @@ import {
   generateCTA
 } from '../controllers/ai.js';
 import auth from '../utils/auth.js';
+import authAdmin from '../utils/authAdmin.js';
 
 const router = express.Router();
 
 // All AI routes require authentication
-router.use(auth);
+// The editor's AI writing tools (paid OpenAI calls): admin only.
+// Path-scoped: this router is mounted at /api, so a no-path router.use would
+// also run on requests bound for every later router.
+router.use('/ai', auth, authAdmin);
 
 router.route('/ai/generate')
   .post(generateContent);

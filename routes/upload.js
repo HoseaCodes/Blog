@@ -5,16 +5,13 @@ import {
   getAllUploads
 } from '../controllers/upload.js';
 import auth from "../utils/auth.js";
+import authAdmin from "../utils/authAdmin.js";
 
 const router = express.Router();
 
-//image upload
-router.post("/allImages", getAllUploads);
-
-//image upload
-router.post("/upload", auth, uploadImage);
-
-//image delete
-router.post("/destory", auth, destoryImage);
+// Admin only: the Cloudinary account is the site's media library.
+router.post("/allImages", auth, authAdmin, getAllUploads);
+router.post("/upload", auth, authAdmin, uploadImage);
+router.post("/destory", auth, authAdmin, destoryImage);
 
 export default router;

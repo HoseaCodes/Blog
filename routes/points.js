@@ -17,7 +17,9 @@ const router = express.Router();
 // before login (CTA: "log in to purchase").
 router.get('/points/packs', getPackOptions);
 
-router.use(auth);
+// Path-scoped: this router is mounted at /api, so a no-path router.use would
+// also run on requests bound for every later router.
+router.use('/points', auth);
 
 router.get('/points/balance', getBalance);
 router.get('/points/transactions', getMyTransactions);

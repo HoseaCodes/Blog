@@ -17,12 +17,10 @@ import authAdmin from '../utils/authAdmin.js';
 
 const router = express.Router();
 
-// Protected routes - require authentication
-router.use(auth);
 // Admin only: these return and change full article text, drafts included.
-// Path-scoped because this router is mounted at /api and its no-path
-// router.use(auth) above also sees requests bound for later routers.
-router.use('/blog', authAdmin);
+// Path-scoped: this router is mounted at /api, so a no-path router.use would
+// also run on requests bound for every later router.
+router.use('/blog', auth, authAdmin);
 
 // Draft management
 router.route('/blog/drafts')

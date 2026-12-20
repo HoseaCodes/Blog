@@ -5,7 +5,7 @@ import styled from 'styled-components';
 import { GlobalState, useLoaded } from '../../../GlobalState';
 import moment from 'moment';
 import axios from 'axios';
-import { trackArticleView } from '../../../Utils/articleAnalytics';
+import { trackArticleView, isOwnerDevice } from '../../../Utils/articleAnalytics';
 import SideBar from '../../../Components/NavBar/SideBar';
 import MainContainer from '../../../Components/Article/MainContainer';
 import RightColumn from '../../../Components/Article/RightColumn';
@@ -234,12 +234,10 @@ const ArticleItem = () => {
   }, [params.id, articles, token, reloadKey, sessionPass]);
 
   // Reader analytics. Wait for the sign-in check so the owner's own visits
-  // aren't counted; a device that has signed in as admin is skipped too.
+  // aren't counted; a device that has ever signed in as admin is skipped too,
+  // signed in or not.
   const viewedId = detailArticle._id;
-  const isOwnerDevice = (() => {
-    try { return localStorage.getItem('isAdmin') === 'true'; } catch { return false; }
-  })();
-  const track = !authLoading && !isAdmin && !isOwnerDevice &&
+  const track = !authLoading && !isAdmin && !isOwnerDevice() &&
     !!viewedId && !detailArticle.draft && !detailArticle.archived;
   useEffect(() => {
     if (track) trackArticleView(viewedId);

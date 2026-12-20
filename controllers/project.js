@@ -1,10 +1,9 @@
 import Projects from "../models/project.js";
 import Logger from "../utils/logger.js";
+// Projects follow the same public rule as articles.
+import { PUBLIC_FILTER } from "../utils/publicArticle.js";
 
 const logger = new Logger("projects");
-
-// Public visibility predicate. Mirrors PUBLIC_FILTER in controllers/article.js.
-const PUBLIC_FILTER = { draft: { $ne: true }, archived: { $ne: true } };
 
 // Grid order: explicit `order` wins, otherwise fall back to projectId so the
 // migrated records keep the sequence they had as an array.

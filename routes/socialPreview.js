@@ -1,6 +1,7 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import Articles from '../models/article.js';
+import { PUBLIC_FILTER } from '../utils/publicArticle.js';
 
 const router = express.Router();
 
@@ -42,8 +43,7 @@ router.get('/blog/:slug', async (req, res, next) => {
     if (mongoose.isValidObjectId(slug)) conditions.push({ _id: slug });
     const article = await Articles.findOne({
       $or: conditions,
-      draft: { $ne: true },
-      archived: { $ne: true },
+      ...PUBLIC_FILTER,
     }).lean();
     if (!article) return next();
 

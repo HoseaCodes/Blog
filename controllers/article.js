@@ -7,13 +7,13 @@ import { cache } from "../utils/cache.js";
 import { getValidLinkedInToken, getLocalUserId } from "./linkedin.js";
 import { broadcastArticle } from "./subscriber.js";
 import axios from "axios";
+import { PUBLIC_FILTER } from "../utils/publicArticle.js";
 import { gateForList, gateForReader, resolveAccess, isAdminUser } from "../utils/paywall.js";
 
 const logger = new Logger("articles");
 
 // Public visibility predicate. Mirrors routes/sitemap.js.
 // Authenticated admin endpoints (getAdminArticles*) skip this filter.
-const PUBLIC_FILTER = { draft: { $ne: true }, archived: { $ne: true } };
 
 // Normalise the paywall settings an editor sends. `partial` leaves out keys
 // the request didn't include, so an update never resets them.

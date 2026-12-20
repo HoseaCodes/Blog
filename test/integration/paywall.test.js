@@ -170,6 +170,15 @@ describe("Paywall: pass links", () => {
     expect(list.body.passes).toHaveLength(1);
   });
 
+  test("a malformed id or missing article answers 404 instead of hanging", async () => {
+    const auth = adminAuth();
+    await api().get("/api/paywall/passes/not-an-id").set("Authorization", auth).timeout(3000).expect(404);
+    await api().post("/api/paywall/passes").set("Authorization", auth).send({ articleId: "nope" }).timeout(3000).expect(404);
+    await api().post("/api/paywall/passes/nope/revoke").set("Authorization", auth).timeout(3000).expect(404);
+    await api().post("/api/paywall/passes/nope/extend").set("Authorization", auth).send({ days: 3 }).timeout(3000).expect(404);
+    await api().post("/api/paywall/passes/64b000000000000000000000/extend").set("Authorization", auth).timeout(3000).expect(404);
+  });
+
   test("readers can't create or list passes", async () => {
     const a = await seedArticle();
     mockStormGateMe({ role: 0 });

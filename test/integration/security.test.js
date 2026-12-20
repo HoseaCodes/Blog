@@ -186,7 +186,7 @@ describe("Security: admin-only tools", () => {
     ["get", "/api/collaboration/reviews"],
     ["get", "/api/media/library"],
     ["get", "/api/media/search?query=x"],
-    ["get", "/api/analytics/performance"],
+    ["get", "/api/analytics/overview"],
     ["get", "/api/blog/drafts"],
     ["post", "/api/allImages"],
     ["post", "/api/upload"],

@@ -1,6 +1,7 @@
 import express from 'express';
 import Articles from '../models/article.js';
 import Projects from '../models/project.js';
+import { PUBLIC_FILTER } from '../utils/publicArticle.js';
 
 const router = express.Router();
 
@@ -25,12 +26,12 @@ const escapeXml = (str = '') =>
 router.get('/sitemap.xml', async (req, res) => {
   try {
     const articles = await Articles.find(
-      { draft: { $ne: true }, archived: { $ne: true } },
+      PUBLIC_FILTER,
       { slug: 1, _id: 1, updatedAt: 1, createdAt: 1 }
     ).lean();
 
     const projects = await Projects.find(
-      { draft: { $ne: true }, archived: { $ne: true } },
+      PUBLIC_FILTER,
       { slug: 1, projectId: 1, updatedAt: 1, createdAt: 1 }
     ).lean();
 

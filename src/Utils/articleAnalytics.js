@@ -2,7 +2,19 @@ import { useEffect, useRef } from 'react';
 import axios from 'axios';
 
 // Reader analytics for article pages. Counting happens on the server with a
-// daily visitor hash: no cookie, nothing stored on the device.
+// daily visitor hash: no cookie, nothing stored on readers' devices.
+
+// The owner's own devices never count. Once an admin signs in on a device it
+// is marked for good: signing out clears `isAdmin`, but not this.
+const OWNER_DEVICE_KEY = 'hc_owner_device';
+
+export function markOwnerDevice() {
+  try { localStorage.setItem(OWNER_DEVICE_KEY, '1'); } catch { /* private mode */ }
+}
+
+export function isOwnerDevice() {
+  try { return localStorage.getItem(OWNER_DEVICE_KEY) === '1'; } catch { return false; }
+}
 
 let landed = false;
 
@@ -15,7 +27,7 @@ function visitReferrer() {
 }
 
 export function trackArticleEvent(articleId, type, extra = {}) {
-  if (!articleId) return;
+  if (!articleId || isOwnerDevice()) return;
   axios.post('/api/analytics/event', { articleId, type, ...extra }).catch(() => {});
 }
 

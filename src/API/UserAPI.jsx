@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import axios from "axios";
 import { useCookies } from "react-cookie";
 import { auth, apiLocal } from "../lib/stormGate";
+import { markOwnerDevice } from "../Utils/articleAnalytics";
 
 const isAdminRole = (role) => role === 1 || role === "admin";
 
@@ -25,6 +26,11 @@ const initialState = {
 function UserAPI(token) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+
+  // Keep the owner's own reading out of article analytics, even signed out.
+  useEffect(() => {
+    if (isAdmin) markOwnerDevice();
+  }, [isAdmin]);
   const [history, setHistory] = useState([]);
   const [user, setUser] = useState(initialState);
   const [authenticated, isAuthenticated] = useState(false);

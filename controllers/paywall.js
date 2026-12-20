@@ -7,6 +7,7 @@ import Memberships from "../models/membership.js";
 import Subscribers from "../models/subscriber.js";
 import { recordEvent } from "../utils/analytics.js";
 import Logger from "../utils/logger.js";
+import { findPublicArticle } from "../utils/publicArticle.js";
 import { getStripe } from "../utils/stripe.js";
 import { sendVerifyEmail, sendReaderSignInEmail, safeNextPath } from "../utils/email.js";
 import {
@@ -28,15 +29,6 @@ const GENERIC_SENT = "Check your inbox for a link to keep reading.";
 
 const articlePath = (a) => `/blog/${a.slug || a._id}`;
 
-async function findPublicArticle(idOrSlug) {
-  const filter = { draft: { $ne: true }, archived: { $ne: true } };
-  const id = String(idOrSlug || "");
-  if (/^[a-f0-9]{24}$/i.test(id)) {
-    const byId = await Articles.findOne({ _id: id, ...filter }).lean();
-    if (byId) return byId;
-  }
-  return Articles.findOne({ slug: id, ...filter }).lean();
-}
 
 // ---------------------------------------------------------------------------
 // Public config: which paid options exist. The paywall hides what isn't set up.
@@ -340,14 +332,26 @@ function passView(pass, article) {
 
 const clampDays = (d) => Math.min(365, Math.max(1, Number(d) || DEFAULT_PASS_DAYS));
 
-export async function listPasses(req, res) {
+// Admin pass-link handlers. Express 4 doesn't catch async errors, so without
+// this a malformed id or a database error leaves the request hanging.
+const passHandler = (fn) => async (req, res) => {
+  try {
+    return await fn(req, res);
+  } catch (err) {
+    if (err?.name === "CastError") return res.status(404).json({ msg: "Not found." });
+    logger.error(err);
+    return res.status(500).json({ msg: "Couldn't update pass links. Try again." });
+  }
+};
+
+export const listPasses = passHandler(async (req, res) => {
   const article = await Articles.findById(req.params.articleId).lean();
   if (!article) return res.status(404).json({ msg: "Article not found." });
   const passes = await ArticlePasses.find({ article: article._id }).sort({ createdAt: -1 }).lean();
   return res.json({ passes: passes.map((p) => passView(p, article)) });
-}
+});
 
-export async function createPass(req, res) {
+export const createPass = passHandler(async (req, res) => {
   const article = await Articles.findById(req.body?.articleId).lean();
   if (!article) return res.status(404).json({ msg: "Article not found." });
   const pass = await ArticlePasses.create({
@@ -358,9 +362,9 @@ export async function createPass(req, res) {
     createdBy: req.user?.email || null,
   });
   return res.status(201).json({ pass: passView(pass.toObject(), article) });
-}
+});
 
-export async function revokePass(req, res) {
+export const revokePass = passHandler(async (req, res) => {
   const pass = await ArticlePasses.findByIdAndUpdate(
     req.params.id,
     { $set: { revokedAt: new Date() } },
@@ -369,9 +373,9 @@ export async function revokePass(req, res) {
   if (!pass) return res.status(404).json({ msg: "Pass not found." });
   const article = await Articles.findById(pass.article).lean();
   return res.json({ pass: passView(pass, article || { _id: pass.article }) });
-}
+});
 
-export async function extendPass(req, res) {
+export const extendPass = passHandler(async (req, res) => {
   const pass = await ArticlePasses.findById(req.params.id);
   if (!pass) return res.status(404).json({ msg: "Pass not found." });
   const from = Math.max(Date.now(), pass.expiresAt.getTime());
@@ -380,4 +384,4 @@ export async function extendPass(req, res) {
   await pass.save();
   const article = await Articles.findById(pass.article).lean();
   return res.json({ pass: passView(pass.toObject(), article || { _id: pass.article }) });
-}
+});

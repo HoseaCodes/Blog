@@ -104,6 +104,18 @@ describe("Analytics: reader events", () => {
   });
 });
 
+describe("Analytics: removed placeholder endpoints", () => {
+  test.each([
+    ["post", "/api/analytics/engagement"],
+    ["get", "/api/analytics/performance"],
+    ["get", "/api/analytics/export"],
+    ["get", "/api/analytics/realtime"],
+  ])("%s %s is gone for admins too", async (method, path) => {
+    const res = await api()[method](path).set("Authorization", adminAuth()).send({});
+    expect(res.status).toBe(404);
+  });
+});
+
 describe("Analytics: paywall events", () => {
   test("a pass link open and a subscriber link request are recorded", async () => {
     const a = await seed({ access: "members", markdown: "one\n\ntwo\n\nthree\n\nfour" });
